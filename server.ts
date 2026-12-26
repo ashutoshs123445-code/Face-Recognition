@@ -297,6 +297,10 @@ export function createApiApp(options?: { emailOtpService?: EmailOtpService }) {
     next();
   });
 
+  app.get('/google3e86efbc1eea3564.html', (_req, res) => {
+    res.type('text/html').send('google-site-verification: google3e86efbc1eea3564.html');
+  });
+
   app.get('/api/v1/health', (_req, res) => {
     res.json({
       status: 'ok',

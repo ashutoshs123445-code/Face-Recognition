@@ -31,14 +31,14 @@ interface NavItem {
 }
 
 const NAV_ITEMS: NavItem[] = [
-  { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, minRole: 'operator' },
-  { id: 'recognize', label: 'Live Scanner', icon: ScanFace, minRole: 'operator' },
-  { id: 'register', label: 'Face Enrollment', icon: UserPlus, minRole: 'operator' },
+  { id: 'dashboard', label: 'Overview', icon: LayoutDashboard, minRole: 'operator' },
+  { id: 'recognize', label: 'Scan Attendance', icon: ScanFace, minRole: 'operator' },
+  { id: 'register', label: 'Add Member', icon: UserPlus, minRole: 'operator' },
   { id: 'attendance', label: 'Attendance', icon: CalendarCheck2, minRole: 'operator' },
-  { id: 'users', label: 'Users', icon: Users, minRole: 'operator' },
-  { id: 'analytics', label: 'Analytics', icon: BarChart3, minRole: 'operator' },
-  { id: 'security', label: 'Security', icon: ShieldAlert, minRole: 'admin' },
-  { id: 'audit', label: 'Audit Logs', icon: ScrollText, minRole: 'admin' },
+  { id: 'users', label: 'Members', icon: Users, minRole: 'operator' },
+  { id: 'analytics', label: 'Reports', icon: BarChart3, minRole: 'operator' },
+  { id: 'security', label: 'Safety', icon: ShieldAlert, minRole: 'admin' },
+  { id: 'audit', label: 'Activity Log', icon: ScrollText, minRole: 'admin' },
   { id: 'settings', label: 'Settings', icon: Settings, minRole: 'admin' },
   { id: 'profile', label: 'My Profile', icon: UserCircle2, minRole: 'user' },
 ];
@@ -52,14 +52,14 @@ const ROLE_WEIGHT: Record<UserRole, number> = {
 
 const ROUTE_TITLES: Record<AppRoute, string> = {
   dashboard: 'Overview',
-  recognize: 'Live Check-In',
-  register: 'Member Enrollment',
+  recognize: 'Scan Attendance',
+  register: 'Add Member',
   attendance: 'Attendance',
   users: 'Members',
   profile: 'My Profile',
-  analytics: 'Reports & Trends',
+  analytics: 'Reports',
   settings: 'Settings',
-  security: 'Security & Access',
+  security: 'Safety & Access',
   audit: 'Activity Log',
 };
 
@@ -348,7 +348,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-[1380px] flex-1 p-4 sm:p-6">{children}</main>
+        <main className="mx-auto w-full max-w-[1380px] flex-1 p-5 sm:p-8">{children}</main>
       </div>
     </div>
   );

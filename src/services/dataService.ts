@@ -33,13 +33,13 @@ import type {
 } from '../types';
 
 export const DEFAULT_SETTINGS: SystemSettings = {
-  recognitionThreshold: 0.46,
+  recognitionThreshold: 0.5,
   ambiguityMargin: 0.04,
-  minQualityScore: 60,
-  minSharpness: 18,
-  minBrightness: 45,
-  maxBrightness: 220,
-  requireLivenessChallenge: true,
+  minQualityScore: 45,
+  minSharpness: 10,
+  minBrightness: 35,
+  maxBrightness: 235,
+  requireLivenessChallenge: false,
   stabilityFramesRequired: 2,
   defaultSessionId: 'morning-check-in',
   retentionDays: 365,
@@ -517,6 +517,9 @@ export async function recordAttendanceWithIdempotency(params: {
     ...(params.correctionReason ? { correctionReason: params.correctionReason } : {}),
   };
 
+  let attendanceSaved = false;
+  let lastWriteError: unknown = null;
+
   try {
     if (existingSnap && existingSnap.exists()) {
       await updateDoc(attRef, {
@@ -538,11 +541,14 @@ export async function recordAttendanceWithIdempotency(params: {
         updatedAt: serverTimestamp(),
       });
     }
+    attendanceSaved = true;
   } catch (err) {
-    console.warn('Attendance collection write skipped/blocked; falling back to recognitionHistory:', err);
+    lastWriteError = err;
+    console.warn('Attendance collection write blocked; attempting recognitionHistory fallback:', err);
   }
 
-  // Always mirror successful biometric check-in to legacy recognitionHistory for 100% compatibility
+  // Mirror successful biometric check-in to recognitionHistory for compatibility
+  let historySaved = false;
   if (params.source !== 'correction' && params.action === 'check_in') {
     try {
       await addDoc(collection(db, 'recognitionHistory'), {
@@ -554,9 +560,21 @@ export async function recordAttendanceWithIdempotency(params: {
         sessionId: params.session.id,
         recognizedAt: serverTimestamp(),
       });
+      historySaved = true;
     } catch (err) {
+      if (!lastWriteError) lastWriteError = err;
       console.warn('Could not mirror to recognitionHistory:', err);
     }
+  }
+
+  if (!attendanceSaved && !historySaved) {
+    const rawMsg =
+      lastWriteError instanceof Error ? lastWriteError.message : 'Database write denied.';
+    throw new Error(
+      rawMsg.toLowerCase().includes('permission')
+        ? 'Attendance could not be saved. Make sure you are signed in with a verified Operator/Admin account.'
+        : `Could not save attendance: ${rawMsg}`,
+    );
   }
 
   return {
@@ -829,7 +847,13 @@ export async function getSystemSettings(): Promise<SystemSettings> {
   try {
     const snap = await getDoc(doc(db, 'system_settings', 'global'));
     if (snap.exists()) {
-      return { ...DEFAULT_SETTINGS, ...snap.data() };
+      const merged = { ...DEFAULT_SETTINGS, ...snap.data() };
+      try {
+        localStorage.setItem('frs_external_api_url', merged.externalFastApiUrl || '');
+      } catch {
+        // ignore
+      }
+      return merged;
     }
   } catch {
     // ignore

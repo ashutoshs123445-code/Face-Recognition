@@ -149,9 +149,9 @@ export function computePoseMetrics(landmarks: FaceApiLandmarks): {
 export function analyzeFrameQuality(
   video: HTMLVideoElement,
   detections: FaceApiDetectionResult[],
-  minBrightness = 45,
-  maxBrightness = 220,
-  minSharpness = 18,
+  minBrightness = 35,
+  maxBrightness = 235,
+  minSharpness = 10,
 ): BiometricQualityReport {
   const faceCount = detections.length;
   if (faceCount === 0) {
@@ -172,7 +172,7 @@ export function analyzeFrameQuality(
       eyesOpen: false,
       overallScore: 0,
       passed: false,
-      issues: ['No face detected in frame. Center your face in even lighting.'],
+      issues: ['No face seen yet. Look toward the camera in clear light.'],
     };
   }
 
@@ -194,7 +194,7 @@ export function analyzeFrameQuality(
       eyesOpen: false,
       overallScore: 15,
       passed: false,
-      issues: [`Multiple faces detected (${faceCount}). Only one person may be in frame.`],
+      issues: [`${faceCount} faces seen. Only one person should be in front of the camera.`],
     };
   }
 
@@ -282,22 +282,22 @@ export function analyzeFrameQuality(
   if (!brightnessOk) {
     issues.push(
       brightness < minBrightness
-        ? 'Low lighting detected. Move to a brighter area.'
-        : 'Overexposed frame. Avoid harsh backlight.',
+        ? 'Too dark. Turn on a light or face a brighter spot.'
+        : 'Too much glare or backlight. Move slightly away from bright lights.',
     );
   }
   if (!sharpnessOk) {
-    issues.push('Frame appears blurry. Hold steady and ensure lens focus.');
+    issues.push('Picture looks a bit blurry. Hold still for a second.');
   }
   if (!framingOk) {
     issues.push(
       faceAreaRatio < 0.045
-        ? 'Move closer so your face fills the biometric guide.'
-        : 'Center your full face inside the guide frame.',
+        ? 'Move a little closer to the camera.'
+        : 'Keep your whole face centered inside the box.',
     );
   }
   if (Math.abs(pose.rollDegrees) > 18) {
-    issues.push('Keep your head level.');
+    issues.push('Hold your head straight.');
   }
 
   // Weighted composite quality score (0 - 100)

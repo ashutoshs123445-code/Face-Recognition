@@ -24,7 +24,7 @@ interface OtpRecord {
 
 export interface EmailSendResult {
   delivered: boolean;
-  provider?: 'brevo' | 'smtp';
+  provider?: 'brevo' | 'resend' | 'webhook' | 'smtp';
   messageId?: string;
   code?: 'provider_not_configured' | 'delivery_failed';
   error?: string;
@@ -39,7 +39,7 @@ export interface IssueOtpOutcome {
   resendAvailableAt?: number;
   cooldownSeconds?: number;
   retryAfterSeconds?: number;
-  provider?: 'brevo' | 'smtp';
+  provider?: 'brevo' | 'resend' | 'webhook' | 'smtp';
 }
 
 export interface VerifyOtpOutcome {
@@ -215,23 +215,47 @@ export function renderOtpEmailHtml(params: {
   return { subject, html, text };
 }
 
+function cleanEnvSecret(value: string | undefined): string {
+  const trimmed = (value || '').trim();
+  if (
+    (trimmed.startsWith('"') && trimmed.endsWith('"') && trimmed.length >= 2) ||
+    (trimmed.startsWith("'") && trimmed.endsWith("'") && trimmed.length >= 2)
+  ) {
+    return trimmed.slice(1, -1).trim();
+  }
+  return trimmed;
+}
+
 export async function sendEmailViaConfiguredProvider(params: {
   to: string;
   subject: string;
   html: string;
   text: string;
 }): Promise<EmailSendResult> {
-  const brevoApiKey = (process.env.BREVO_API_KEY || '').trim();
-  const smtpUser = (process.env.SMTP_USER || '').trim();
-  const smtpPass = (process.env.SMTP_PASS || '').trim();
-  const smtpHost = (process.env.SMTP_HOST || 'smtp.gmail.com').trim();
-  const smtpPort = Number(process.env.SMTP_PORT || 587);
-  const smtpSecure = process.env.SMTP_SECURE === 'true' || smtpPort === 465;
+  const brevoApiKey = cleanEnvSecret(process.env.BREVO_API_KEY);
+  const resendApiKey = cleanEnvSecret(process.env.RESEND_API_KEY);
+  const webhookUrl = cleanEnvSecret(process.env.EMAIL_WEBHOOK_URL);
+  const webhookSecret = cleanEnvSecret(process.env.EMAIL_WEBHOOK_SECRET);
+  const smtpUser = cleanEnvSecret(process.env.SMTP_USER);
+  const smtpPass = cleanEnvSecret(process.env.SMTP_PASS);
+  const smtpHost = cleanEnvSecret(process.env.SMTP_HOST) || 'smtp.gmail.com';
+  const smtpPort = Number(cleanEnvSecret(process.env.SMTP_PORT) || 587);
+  const smtpSecure = cleanEnvSecret(process.env.SMTP_SECURE) === 'true' || smtpPort === 465;
 
-  const fromEmail = (process.env.EMAIL_FROM || smtpUser || '').trim();
-  const fromName = (process.env.EMAIL_FROM_NAME || APP_DISPLAY_NAME).trim();
+  const fromEmail = cleanEnvSecret(process.env.EMAIL_FROM) || smtpUser;
+  const fromName = cleanEnvSecret(process.env.EMAIL_FROM_NAME) || APP_DISPLAY_NAME;
 
   if (brevoApiKey) {
+    if (brevoApiKey.startsWith('xsmtpsib-')) {
+      return {
+        delivered: false,
+        provider: 'brevo',
+        code: 'delivery_failed',
+        error:
+          'BREVO_API_KEY is an SMTP key (xsmtpsib-...). Paste a REST API v3 key starting with xkeysib- from Brevo → SMTP & API → API Keys.',
+      };
+    }
+
     if (!fromEmail) {
       return {
         delivered: false,
@@ -259,11 +283,20 @@ export async function sendEmailViaConfiguredProvider(params: {
 
       const bodyText = await resp.text();
       if (!resp.ok) {
+        let providerHint = '';
+        try {
+          const parsedErr = JSON.parse(bodyText) as { message?: string };
+          if (parsedErr.message) {
+            providerHint = ` (${parsedErr.message.slice(0, 140)})`;
+          }
+        } catch {
+          // ignore non-JSON error body
+        }
         return {
           delivered: false,
           provider: 'brevo',
           code: 'delivery_failed',
-          error: `Email provider rejected delivery (${resp.status}). Check EMAIL_FROM sender verification and BREVO_API_KEY.`,
+          error: `Email provider rejected delivery (${resp.status})${providerHint}. Check EMAIL_FROM sender verification and BREVO_API_KEY.`,
         };
       }
 
@@ -290,12 +323,127 @@ export async function sendEmailViaConfiguredProvider(params: {
     }
   }
 
+  if (resendApiKey) {
+    const resendFrom = fromEmail || 'onboarding@resend.dev';
+    try {
+      const resp = await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${resendApiKey}`,
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+        },
+        body: JSON.stringify({
+          from: `${fromName} <${resendFrom}>`,
+          to: [params.to],
+          subject: params.subject,
+          html: params.html,
+          text: params.text,
+        }),
+      });
+
+      const bodyText = await resp.text();
+      if (!resp.ok) {
+        return {
+          delivered: false,
+          provider: 'resend',
+          code: 'delivery_failed',
+          error: `Resend rejected delivery (${resp.status}). Verify RESEND_API_KEY and EMAIL_FROM domain.`,
+        };
+      }
+
+      let messageId: string | undefined;
+      try {
+        const parsed = JSON.parse(bodyText) as { id?: string };
+        messageId = parsed.id;
+      } catch {
+        // non-JSON 2xx fallback
+      }
+
+      return {
+        delivered: true,
+        provider: 'resend',
+        messageId,
+      };
+    } catch (err) {
+      return {
+        delivered: false,
+        provider: 'resend',
+        code: 'delivery_failed',
+        error: err instanceof Error ? err.message : 'Unable to reach Resend email API.',
+      };
+    }
+  }
+
+  if (webhookUrl) {
+    try {
+      const resp = await fetch(webhookUrl, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(webhookSecret ? { 'X-Webhook-Secret': webhookSecret } : {}),
+        },
+        body: JSON.stringify({
+          secret: webhookSecret || undefined,
+          fromName,
+          fromEmail: fromEmail || undefined,
+          to: params.to,
+          subject: params.subject,
+          html: params.html,
+          text: params.text,
+        }),
+      });
+
+      const bodyText = await resp.text();
+      if (!resp.ok) {
+        return {
+          delivered: false,
+          provider: 'webhook',
+          code: 'delivery_failed',
+          error: `Email webhook returned HTTP ${resp.status}.`,
+        };
+      }
+
+      let parsed: { ok?: boolean; sent?: boolean; error?: string; messageId?: string } | null = null;
+      try {
+        parsed = JSON.parse(bodyText) as { ok?: boolean; sent?: boolean; error?: string; messageId?: string };
+      } catch {
+        // Apps Script may return plain text or redirect HTML on misconfiguration
+      }
+
+      if (parsed && (parsed.ok === false || parsed.sent === false)) {
+        return {
+          delivered: false,
+          provider: 'webhook',
+          code: 'delivery_failed',
+          error: parsed.error || 'Email webhook declined delivery.',
+        };
+      }
+
+      return {
+        delivered: true,
+        provider: 'webhook',
+        messageId: parsed?.messageId,
+      };
+    } catch (err) {
+      return {
+        delivered: false,
+        provider: 'webhook',
+        code: 'delivery_failed',
+        error: err instanceof Error ? err.message : 'Unable to reach email webhook.',
+      };
+    }
+  }
+
   if (smtpUser && smtpPass) {
     try {
       const transporter = nodemailer.createTransport({
         host: smtpHost,
         port: smtpPort,
         secure: smtpSecure,
+        connectionTimeout: 8000,
+        greetingTimeout: 8000,
+        socketTimeout: 12000,
         auth: {
           user: smtpUser,
           pass: smtpPass,
@@ -325,11 +473,15 @@ export async function sendEmailViaConfiguredProvider(params: {
         messageId: info.messageId,
       };
     } catch (err) {
+      const rawMsg = err instanceof Error ? err.message : 'SMTP email delivery failed.';
+      const isTimeout = /timeout|ETIMEDOUT|ECONNREFUSED|ENETUNREACH/i.test(rawMsg);
       return {
         delivered: false,
         provider: 'smtp',
         code: 'delivery_failed',
-        error: err instanceof Error ? err.message : 'SMTP email delivery failed.',
+        error: isTimeout
+          ? 'SMTP port blocked or timed out (Render Free Tier blocks ports 465/587). Add BREVO_API_KEY, RESEND_API_KEY, or EMAIL_WEBHOOK_URL (HTTPS) in Render Env Vars.'
+          : rawMsg,
       };
     }
   }
@@ -338,7 +490,7 @@ export async function sendEmailViaConfiguredProvider(params: {
     delivered: false,
     code: 'provider_not_configured',
     error:
-      'Email OTP delivery service is not configured. Add free Brevo (BREVO_API_KEY + EMAIL_FROM) or Gmail SMTP (SMTP_USER + SMTP_PASS) in server environment secrets.',
+      'Email OTP delivery service is not configured. Add HTTPS provider (BREVO_API_KEY, RESEND_API_KEY, or EMAIL_WEBHOOK_URL) or SMTP (SMTP_USER + SMTP_PASS) in server environment secrets.',
   };
 }
 

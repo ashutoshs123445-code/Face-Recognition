@@ -15,7 +15,6 @@ import {
   ensureModelsLoaded,
   detectSingleQualifiedFace,
   drawBiometricOverlay,
-  type FaceApiDetectionResult,
 } from '../services/faceEngine';
 import type { BiometricQualityReport, LivenessChallenge, LivenessStepType } from '../types';
 import { apiRequest } from '../services/apiClient';
@@ -42,8 +41,8 @@ interface BiometricCameraProps {
 
 const ANGLE_PROMPTS = [
   'Step 1 of 3 · Look straight at the camera',
-  'Step 2 of 3 · Turn your head slightly left',
-  'Step 3 of 3 · Turn your head slightly right',
+  'Step 2 of 3 · Turn slightly to your left',
+  'Step 3 of 3 · Turn slightly to your right',
 ];
 
 export const BiometricCamera: React.FC<BiometricCameraProps> = ({
@@ -76,6 +75,7 @@ export const BiometricCamera: React.FC<BiometricCameraProps> = ({
   const [livenessToken, setLivenessToken] = useState<string | undefined>(undefined);
   const [livenessStatus, setLivenessStatus] = useState<'idle' | 'pending' | 'verified'>('idle');
   const noseHistoryRef = useRef<number[]>([]);
+  const maxEarRef = useRef<number>(0);
   const lastAlertRef = useRef<number>(0);
 
   const stopCamera = useCallback(() => {
@@ -117,6 +117,7 @@ export const BiometricCamera: React.FC<BiometricCameraProps> = ({
     setLivenessToken(undefined);
     setLivenessStatus('pending');
     noseHistoryRef.current = [];
+    maxEarRef.current = 0;
 
     try {
       const res = await apiRequest<LivenessChallenge>('/api/v1/biometric/liveness-challenge', {
@@ -124,7 +125,6 @@ export const BiometricCamera: React.FC<BiometricCameraProps> = ({
       });
       setChallenge(res);
     } catch {
-      // Fallback client challenge if offline
       const dir: LivenessStepType = Math.random() > 0.5 ? 'turn_left' : 'turn_right';
       setChallenge({
         challengeId: `local-${Date.now()}`,
@@ -142,7 +142,7 @@ export const BiometricCamera: React.FC<BiometricCameraProps> = ({
     scanningBusyRef.current = true;
 
     try {
-      const { detections, primary, quality: q } = await detectSingleQualifiedFace(videoRef.current, {
+      const { primary, quality: q } = await detectSingleQualifiedFace(videoRef.current, {
         minBrightness: settings.minBrightness,
         maxBrightness: settings.maxBrightness,
         minSharpness: settings.minSharpness,
@@ -151,7 +151,7 @@ export const BiometricCamera: React.FC<BiometricCameraProps> = ({
 
       if (q.faceCount > 1 && Date.now() - lastAlertRef.current > 8000) {
         lastAlertRef.current = Date.now();
-        onSecurityAlert?.('multiface', `${q.faceCount} faces detected in camera view simultaneously.`);
+        onSecurityAlert?.('multiface', `${q.faceCount} faces seen at the same time.`);
       }
 
       const overlayState =
@@ -171,7 +171,6 @@ export const BiometricCamera: React.FC<BiometricCameraProps> = ({
       setLatestDescriptor(desc);
 
       if (mode === 'recognize') {
-        // Track passive micro-motion variance & challenge-response liveness
         noseHistoryRef.current = [...noseHistoryRef.current.slice(-10), q.yawAngle];
         const minYaw = Math.min(...noseHistoryRef.current);
         const maxYaw = Math.max(...noseHistoryRef.current);
@@ -199,17 +198,20 @@ export const BiometricCamera: React.FC<BiometricCameraProps> = ({
         if (challenge) {
           const nextCompleted = new Set(completedSteps);
           const avgEar = (q.leftEar + q.rightEar) / 2;
+          if (avgEar > maxEarRef.current) {
+            maxEarRef.current = avgEar;
+          }
           let currentBlink = blinkDetected;
 
-          if (avgEar > 0 && avgEar < 0.21) {
+          if (avgEar > 0 && (avgEar < 0.25 || maxEarRef.current - avgEar >= 0.04)) {
             currentBlink = true;
             setBlinkDetected(true);
             nextCompleted.add('blink');
           }
-          if (challenge.steps.includes('turn_left') && q.yawAngle < -0.14) {
+          if (challenge.steps.includes('turn_left') && q.yawAngle < -0.1) {
             nextCompleted.add('turn_left');
           }
-          if (challenge.steps.includes('turn_right') && q.yawAngle > 0.14) {
+          if (challenge.steps.includes('turn_right') && q.yawAngle > 0.1) {
             nextCompleted.add('turn_right');
           }
 
@@ -219,7 +221,7 @@ export const BiometricCamera: React.FC<BiometricCameraProps> = ({
           }
 
           const allStepsMet = challenge.steps.every((s) => nextCompleted.has(s));
-          if (allStepsMet && currentBlink && motionVariance > 0.002) {
+          if (allStepsMet && currentBlink && motionVariance > 0.001) {
             try {
               const verifyRes = await apiRequest<{ verified: boolean; token?: string }>(
                 '/api/v1/biometric/liveness-verify',
@@ -299,7 +301,7 @@ export const BiometricCamera: React.FC<BiometricCameraProps> = ({
           };
           const onErr = () => {
             v.removeEventListener('error', onErr);
-            reject(new Error('Camera stream initialization failed.'));
+            reject(new Error('Camera could not start. Please try again.'));
           };
           v.addEventListener('loadedmetadata', onMeta);
           v.addEventListener('error', onErr);
@@ -313,14 +315,14 @@ export const BiometricCamera: React.FC<BiometricCameraProps> = ({
       }
       timerRef.current = window.setInterval(() => {
         void processFrameRef.current();
-      }, 320);
+      }, 200);
     } catch (err) {
       setModelsLoading(false);
       stopCamera();
-      const msg = err instanceof Error ? err.message : 'Could not access camera.';
+      const msg = err instanceof Error ? err.message : 'Could not open camera.';
       setCameraError(
         msg.toLowerCase().includes('permission') || msg.toLowerCase().includes('denied')
-          ? 'Camera access was denied. Enable camera permissions in your browser settings and retry.'
+          ? 'Camera permission is blocked. Please allow camera access in your browser and try again.'
           : msg,
       );
     }
@@ -331,7 +333,7 @@ export const BiometricCamera: React.FC<BiometricCameraProps> = ({
     const next: CapturedSample[] = [
       ...samples,
       {
-        angleLabel: ['Straight', 'Slight Left', 'Slight Right'][samples.length],
+        angleLabel: ['Front', 'Left', 'Right'][samples.length],
         descriptor: latestDescriptor,
         qualityScore: quality.overallScore,
       },
@@ -349,21 +351,21 @@ export const BiometricCamera: React.FC<BiometricCameraProps> = ({
   };
 
   const currentChallengeText = (() => {
-    if (!settings.requireLivenessChallenge) return 'Liveness challenge disabled in Settings.';
-    if (livenessStatus === 'verified') return 'Challenge passed — matching biometric identity...';
-    if (!challenge) return 'Preparing randomized liveness challenge...';
+    if (!settings.requireLivenessChallenge) return 'Looking for a registered face...';
+    if (livenessStatus === 'verified') return 'Checks passed — checking your match...';
+    if (!challenge) return 'Getting camera ready...';
     const pending = challenge.steps.filter((s) => !completedSteps.includes(s));
-    if (pending.length === 0) return 'Verifying micro-motion...';
+    if (pending.length === 0) return 'Checking your match...';
     const step = pending[0];
-    if (step === 'turn_left') return 'Challenge 1: Turn your head slightly left';
-    if (step === 'turn_right') return 'Challenge 1: Turn your head slightly right';
-    if (step === 'blink') return 'Challenge 2: Blink naturally once';
+    if (step === 'turn_left') return 'Step 1: Turn your head slightly left';
+    if (step === 'turn_right') return 'Step 1: Turn your head slightly right';
+    if (step === 'blink') return 'Step 2: Blink once naturally';
     return 'Hold steady';
   })();
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         {/* Camera Viewport */}
         <div className="lg:col-span-7">
           <div className="relative aspect-4/3 w-full overflow-hidden rounded-xl border border-slate-200 bg-slate-950 dark:border-slate-800">
@@ -385,40 +387,40 @@ export const BiometricCamera: React.FC<BiometricCameraProps> = ({
                   <Camera className="h-6 w-6" />
                 </div>
                 <p className="text-sm font-semibold">
-                  {modelsLoading ? 'Loading neural recognition weights...' : 'Biometric camera idle'}
+                  {modelsLoading ? 'Starting face scanner...' : 'Camera is off'}
                 </p>
                 <p className="mt-1 max-w-xs text-xs text-slate-400">
                   {mode === 'enroll'
-                    ? 'Start the camera to capture 3 multi-angle facial descriptors.'
-                    : 'Start the scanner to verify identity with quality gates and liveness.'}
+                    ? 'Start the camera and capture 3 quick photos of your face.'
+                    : 'Start the camera to mark attendance automatically.'}
                 </p>
                 <button
                   type="button"
                   disabled={modelsLoading}
                   onClick={startCamera}
-                  className="mt-4 inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-blue-700 disabled:opacity-50"
+                  className="mt-4 inline-flex items-center gap-2 rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:opacity-50"
                 >
-                  <Camera className="h-3.5 w-3.5" />
-                  {modelsLoading ? 'Initializing Models...' : 'Start Camera'}
+                  <Camera className="h-4 w-4" />
+                  {modelsLoading ? 'Loading Camera...' : 'Start Camera'}
                 </button>
               </div>
             )}
 
             {cameraOn && (
-              <div className="absolute inset-x-3 bottom-3 flex items-center justify-between gap-2 rounded-lg border border-white/10 bg-slate-950/75 px-3 py-2 text-xs text-slate-100 backdrop-blur-md">
+              <div className="absolute inset-x-3 bottom-3 flex items-center justify-between gap-2 rounded-lg border border-white/10 bg-slate-950/80 px-3.5 py-2.5 text-xs text-slate-100 backdrop-blur-md">
                 <span className="truncate font-medium">
                   {mode === 'enroll'
                     ? samples.length < 3
                       ? ANGLE_PROMPTS[samples.length]
-                      : 'All 3 angles captured'
+                      : 'All 3 photos taken'
                     : currentChallengeText}
                 </span>
                 <button
                   type="button"
                   onClick={stopCamera}
-                  className="inline-flex shrink-0 items-center gap-1 rounded-md bg-red-600/90 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-red-700"
+                  className="inline-flex shrink-0 items-center gap-1 rounded-md bg-red-600/90 px-3 py-1.5 text-xs font-semibold text-white hover:bg-red-700"
                 >
-                  <CameraOff className="h-3 w-3" />
+                  <CameraOff className="h-3.5 w-3.5" />
                   Stop
                 </button>
               </div>
@@ -433,85 +435,99 @@ export const BiometricCamera: React.FC<BiometricCameraProps> = ({
           )}
         </div>
 
-        {/* Live Quality Gate Telemetry */}
+        {/* Camera Checks & Action */}
         <div className="flex flex-col justify-between space-y-4 lg:col-span-5">
-          <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-[#0D1628]">
+          <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-[#0D1628]">
             <div className="mb-3 flex items-center justify-between">
-              <h3 className="text-sm font-semibold">Biometric Quality Gate</h3>
+              <h3 className="text-sm font-semibold">Camera Check</h3>
               <span className="font-mono text-xs font-semibold text-cyan-600 tabular-nums dark:text-cyan-400">
-                Score: {quality ? `${quality.overallScore}/100` : '--'}
+                {quality ? `Quality ${quality.overallScore}%` : 'Waiting'}
               </span>
             </div>
 
-            <div className="grid grid-cols-2 gap-2.5 text-xs">
-              <div className="rounded-lg border border-slate-200 p-2.5 dark:border-slate-800">
+            <div className="grid grid-cols-2 gap-3 text-xs">
+              <div className="rounded-lg border border-slate-200 p-3 dark:border-slate-800">
                 <div className="flex items-center gap-1.5 text-slate-500 dark:text-slate-400">
                   <Users className="h-3.5 w-3.5" />
-                  <span>Faces</span>
+                  <span>One Face</span>
                 </div>
                 <p
-                  className={`mt-1 font-mono font-semibold tabular-nums ${
-                    quality?.singleFaceOk ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'
+                  className={`mt-1 font-semibold ${
+                    quality?.singleFaceOk
+                      ? 'text-emerald-600 dark:text-emerald-400'
+                      : 'text-amber-600 dark:text-amber-400'
                   }`}
                 >
-                  {quality ? `${quality.faceCount} ${quality.singleFaceOk ? '(Locked)' : '(Invalid)'}` : '--'}
+                  {!quality
+                    ? '—'
+                    : quality.faceCount === 1
+                      ? 'Looks good'
+                      : quality.faceCount > 1
+                        ? `${quality.faceCount} faces visible`
+                        : 'No face'}
                 </p>
               </div>
 
-              <div className="rounded-lg border border-slate-200 p-2.5 dark:border-slate-800">
+              <div className="rounded-lg border border-slate-200 p-3 dark:border-slate-800">
                 <div className="flex items-center gap-1.5 text-slate-500 dark:text-slate-400">
                   <Sun className="h-3.5 w-3.5" />
                   <span>Lighting</span>
                 </div>
                 <p
-                  className={`mt-1 font-mono font-semibold tabular-nums ${
-                    quality?.brightnessOk ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'
+                  className={`mt-1 font-semibold ${
+                    quality?.brightnessOk
+                      ? 'text-emerald-600 dark:text-emerald-400'
+                      : 'text-amber-600 dark:text-amber-400'
                   }`}
                 >
-                  {quality ? `${quality.brightness} lum` : '--'}
+                  {!quality ? '—' : quality.brightnessOk ? 'Clear light' : 'Too dark / bright'}
                 </p>
               </div>
 
-              <div className="rounded-lg border border-slate-200 p-2.5 dark:border-slate-800">
+              <div className="rounded-lg border border-slate-200 p-3 dark:border-slate-800">
                 <div className="flex items-center gap-1.5 text-slate-500 dark:text-slate-400">
                   <Focus className="h-3.5 w-3.5" />
-                  <span>Sharpness</span>
+                  <span>Focus</span>
                 </div>
                 <p
-                  className={`mt-1 font-mono font-semibold tabular-nums ${
-                    quality?.sharpnessOk ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'
+                  className={`mt-1 font-semibold ${
+                    quality?.sharpnessOk
+                      ? 'text-emerald-600 dark:text-emerald-400'
+                      : 'text-amber-600 dark:text-amber-400'
                   }`}
                 >
-                  {quality ? `${quality.sharpness} lap` : '--'}
+                  {!quality ? '—' : quality.sharpnessOk ? 'Sharp' : 'Hold steady'}
                 </p>
               </div>
 
-              <div className="rounded-lg border border-slate-200 p-2.5 dark:border-slate-800">
+              <div className="rounded-lg border border-slate-200 p-3 dark:border-slate-800">
                 <div className="flex items-center gap-1.5 text-slate-500 dark:text-slate-400">
                   <Eye className="h-3.5 w-3.5" />
-                  <span>Eyes & Pose</span>
+                  <span>Framing</span>
                 </div>
                 <p
-                  className={`mt-1 font-mono font-semibold tabular-nums ${
-                    quality?.eyesOpen ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'
+                  className={`mt-1 font-semibold ${
+                    quality?.framingOk
+                      ? 'text-emerald-600 dark:text-emerald-400'
+                      : 'text-amber-600 dark:text-amber-400'
                   }`}
                 >
-                  {quality ? (quality.eyesOpen ? `Yaw ${quality.yawAngle}` : 'Unclear') : '--'}
+                  {!quality ? '—' : quality.framingOk ? 'Centered' : 'Move closer'}
                 </p>
               </div>
             </div>
 
             {quality && quality.issues.length > 0 && (
-              <div className="mt-3 rounded-lg border border-amber-500/30 bg-amber-500/10 p-2.5 text-xs text-amber-800 dark:text-amber-300">
+              <div className="mt-3 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-800 dark:text-amber-300">
                 {quality.issues[0]}
               </div>
             )}
           </div>
 
           {mode === 'enroll' ? (
-            <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-[#0D1628]">
+            <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-[#0D1628]">
               <div className="mb-3 flex items-center justify-between">
-                <h4 className="text-sm font-semibold">Enrollment Samples ({samples.length}/3)</h4>
+                <h4 className="text-sm font-semibold">Face Photos ({samples.length}/3)</h4>
                 {samples.length > 0 && (
                   <button
                     type="button"
@@ -524,7 +540,7 @@ export const BiometricCamera: React.FC<BiometricCameraProps> = ({
                 )}
               </div>
 
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-3 gap-2.5">
                 {[0, 1, 2].map((idx) => {
                   const s = samples[idx];
                   return (
@@ -536,10 +552,8 @@ export const BiometricCamera: React.FC<BiometricCameraProps> = ({
                           : 'border-slate-200 text-slate-500 dark:border-slate-800 dark:text-slate-400'
                       }`}
                     >
-                      <p className="font-semibold">{['Straight', 'Left', 'Right'][idx]}</p>
-                      <p className="mt-0.5 font-mono text-[11px] tabular-nums">
-                        {s ? `Q:${s.qualityScore}` : 'Pending'}
-                      </p>
+                      <p className="font-semibold">{['Front', 'Left', 'Right'][idx]}</p>
+                      <p className="mt-0.5 text-[11px]">{s ? 'Done' : 'Waiting'}</p>
                     </div>
                   );
                 })}
@@ -549,20 +563,20 @@ export const BiometricCamera: React.FC<BiometricCameraProps> = ({
                 type="button"
                 disabled={!cameraOn || !quality?.passed || !latestDescriptor || samples.length >= 3}
                 onClick={captureSample}
-                className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-blue-700 disabled:opacity-40"
+                className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:opacity-40"
               >
                 <CheckCircle2 className="h-4 w-4" />
                 {samples.length >= 3
-                  ? '3 Samples Captured'
-                  : `Capture Sample ${samples.length + 1} of 3`}
+                  ? 'All 3 Photos Captured'
+                  : `Take Photo ${samples.length + 1} of 3`}
               </button>
             </div>
           ) : (
-            <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-[#0D1628]">
+            <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-[#0D1628]">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <ShieldCheck className="h-4 w-4 text-cyan-600 dark:text-cyan-400" />
-                  <h4 className="text-sm font-semibold">Liveness Verification</h4>
+                  <h4 className="text-sm font-semibold">Scan Mode</h4>
                 </div>
                 <span
                   className={`text-xs font-semibold ${
@@ -571,17 +585,19 @@ export const BiometricCamera: React.FC<BiometricCameraProps> = ({
                       : 'text-amber-600 dark:text-amber-400'
                   }`}
                 >
-                  {livenessStatus === 'verified'
-                    ? 'Passed'
-                    : livenessStatus === 'pending'
-                      ? 'Awaiting response'
-                      : 'Idle'}
+                  {!settings.requireLivenessChallenge
+                    ? 'Instant Match'
+                    : livenessStatus === 'verified'
+                      ? 'Verified'
+                      : livenessStatus === 'pending'
+                        ? 'Waiting for blink/turn'
+                        : 'Ready'}
                 </span>
               </div>
               <p className="mt-2 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
-                Note: Browser challenge-response (head turn + blink + micro-motion) deters static
-                photos, but hardware-grade anti-spoofing requires the server-side FastAPI passive
-                PAD module.
+                {settings.requireLivenessChallenge
+                  ? 'Follow the on-screen prompt (turn slightly and blink) to confirm a live person.'
+                  : 'Automatic scan is on. Look straight at the camera in clear light to mark attendance.'}
               </p>
               {cameraOn && settings.requireLivenessChallenge && (
                 <button
@@ -590,7 +606,7 @@ export const BiometricCamera: React.FC<BiometricCameraProps> = ({
                   className="mt-3 inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
                 >
                   <RefreshCw className="h-3 w-3" />
-                  Reset Challenge
+                  Try Check Again
                 </button>
               )}
             </div>

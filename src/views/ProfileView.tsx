@@ -64,7 +64,7 @@ export const ProfileView: React.FC = () => {
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user || !name.trim()) {
-      pushToast({ title: 'Name is required', variant: 'warning' });
+      pushToast({ title: 'Please enter your name', variant: 'warning' });
       return;
     }
     setSaving(true);
@@ -81,11 +81,11 @@ export const ProfileView: React.FC = () => {
         biometricConsent: consent,
       });
       await refreshProfile();
-      pushToast({ title: 'Profile updated', variant: 'success' });
+      pushToast({ title: 'Profile saved', variant: 'success' });
     } catch (err) {
       pushToast({
-        title: 'Save failed',
-        description: err instanceof Error ? err.message : 'Unable to save profile.',
+        title: 'Could not save profile',
+        description: err instanceof Error ? err.message : 'Please try again.',
         variant: 'error',
       });
     } finally {
@@ -97,22 +97,22 @@ export const ProfileView: React.FC = () => {
     if (!user) return;
     if (!consent) {
       pushToast({
-        title: 'Biometric consent required',
-        description: 'Check the biometric consent box before saving facial descriptors.',
+        title: 'Permission required',
+        description: 'Tick the face scan permission checkbox above first.',
         variant: 'warning',
       });
       return;
     }
     if (!name.trim() || !idNumber.trim()) {
       pushToast({
-        title: 'Profile incomplete',
-        description: 'Fill in and save your Name and Roll / Employee ID first.',
+        title: 'Name and ID required',
+        description: 'Enter and save your Full Name and Roll / Employee ID first.',
         variant: 'warning',
       });
       return;
     }
     if (samples.length !== 3) {
-      pushToast({ title: 'Capture 3 samples first', variant: 'warning' });
+      pushToast({ title: 'Take all 3 photos first', variant: 'warning' });
       return;
     }
     setSaving(true);
@@ -132,23 +132,23 @@ export const ProfileView: React.FC = () => {
         consentGranted: true,
       });
       await writeAuditLog({
-        action: 'SELF_BIOMETRIC_ENROLLED',
+        action: 'SELF_FACE_SAVED',
         category: 'enrollment',
         actorUid: user.uid,
         actorEmail: user.email || 'user',
         actorRole: role,
         targetId: user.uid,
         targetLabel: name,
-        details: 'User completed self-service 3-angle face enrollment',
+        details: 'Member added their own 3 face photos',
         severity: 'info',
       });
       setSamples([]);
       await loadPersonalData();
-      pushToast({ title: 'Face template saved', variant: 'success' });
+      pushToast({ title: 'Your face is ready for attendance', variant: 'success' });
     } catch (err) {
       pushToast({
-        title: 'Self-enrollment failed',
-        description: err instanceof Error ? err.message : 'Unable to save template.',
+        title: 'Could not save face data',
+        description: err instanceof Error ? err.message : 'Please try again.',
         variant: 'error',
       });
     } finally {
@@ -159,10 +159,10 @@ export const ProfileView: React.FC = () => {
   const handleDeleteBiometrics = async () => {
     if (!user) return;
     const ok = await confirm({
-      title: 'Delete My Biometric Data',
+      title: 'Remove My Face Data',
       description:
-        'This permanently deletes your stored facial descriptors from Firestore. Your account and past attendance records remain intact.',
-      confirmLabel: 'Delete Biometrics',
+        'This removes your saved face match data. Your account and past attendance records stay safe.',
+      confirmLabel: 'Remove Face Data',
       danger: true,
     });
     if (!ok) return;
@@ -170,21 +170,21 @@ export const ProfileView: React.FC = () => {
     try {
       await deleteEnrolledBiometrics(user.uid);
       await writeAuditLog({
-        action: 'SELF_BIOMETRIC_DELETED',
+        action: 'SELF_FACE_DELETED',
         category: 'enrollment',
         actorUid: user.uid,
         actorEmail: user.email || 'user',
         actorRole: role,
         targetId: user.uid,
-        details: 'User deleted their own facial biometric descriptors',
+        details: 'Member removed their own face data',
         severity: 'warning',
       });
       setEnrolledCount(0);
-      pushToast({ title: 'Biometric template deleted', variant: 'info' });
+      pushToast({ title: 'Face data removed', variant: 'info' });
     } catch (err) {
       pushToast({
-        title: 'Deletion failed',
-        description: err instanceof Error ? err.message : 'Unable to delete biometric template.',
+        title: 'Could not remove face data',
+        description: err instanceof Error ? err.message : 'Please try again.',
         variant: 'error',
       });
     }
@@ -193,63 +193,93 @@ export const ProfileView: React.FC = () => {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight">My Profile & Biometric Enrollment</h1>
+        <h1 className="text-2xl font-bold tracking-tight">My Profile</h1>
         <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-          Manage your personal details, biometric consent, facial enrollment, and attendance history.
+          Update your details, add your 3 face photos, and view your attendance.
         </p>
       </div>
 
       {/* Profile Form */}
       <form
         onSubmit={handleSaveProfile}
-        className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-[#0D1628]"
+        className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6 dark:border-slate-800 dark:bg-[#0D1628]"
       >
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-sm font-semibold">Account Details</h2>
-          <span className="font-mono text-xs text-slate-400">UID: {user?.uid}</span>
+          <h2 className="text-sm font-semibold">My Details</h2>
+          {user?.email && <span className="text-xs text-slate-400">{user.email}</span>}
         </div>
 
-        <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
-          <input
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="Full name *"
-            className="rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-[#070D1A]"
-          />
-          <input
-            value={idNumber}
-            onChange={(e) => setIdNumber(e.target.value)}
-            placeholder="Roll / Employee ID *"
-            className="rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm font-mono dark:border-slate-700 dark:bg-[#070D1A]"
-          />
-          <input
-            value={course}
-            onChange={(e) => setCourse(e.target.value)}
-            placeholder="Course / Department"
-            className="rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-[#070D1A]"
-          />
-          <input
-            value={college}
-            onChange={(e) => setCollege(e.target.value)}
-            placeholder="College / Institution"
-            className="rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-[#070D1A]"
-          />
-          <input
-            type="tel"
-            value={phone}
-            onChange={(e) => setPhone(e.target.value)}
-            placeholder="Phone number"
-            className="rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-[#070D1A]"
-          />
-          <input
-            value={address}
-            onChange={(e) => setAddress(e.target.value)}
-            placeholder="Address"
-            className="rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-[#070D1A]"
-          />
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div>
+            <label className="mb-1.5 block text-xs font-medium text-slate-600 dark:text-slate-300">
+              Full Name *
+            </label>
+            <input
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="Your full name"
+              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-[#070D1A]"
+            />
+          </div>
+          <div>
+            <label className="mb-1.5 block text-xs font-medium text-slate-600 dark:text-slate-300">
+              Roll / Employee ID *
+            </label>
+            <input
+              value={idNumber}
+              onChange={(e) => setIdNumber(e.target.value)}
+              placeholder="Your ID number"
+              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 font-mono text-sm dark:border-slate-700 dark:bg-[#070D1A]"
+            />
+          </div>
+          <div>
+            <label className="mb-1.5 block text-xs font-medium text-slate-600 dark:text-slate-300">
+              Department / Course
+            </label>
+            <input
+              value={course}
+              onChange={(e) => setCourse(e.target.value)}
+              placeholder="Department or course"
+              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-[#070D1A]"
+            />
+          </div>
+          <div>
+            <label className="mb-1.5 block text-xs font-medium text-slate-600 dark:text-slate-300">
+              College / Organization
+            </label>
+            <input
+              value={college}
+              onChange={(e) => setCollege(e.target.value)}
+              placeholder="Organization name"
+              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-[#070D1A]"
+            />
+          </div>
+          <div>
+            <label className="mb-1.5 block text-xs font-medium text-slate-600 dark:text-slate-300">
+              Phone Number
+            </label>
+            <input
+              type="tel"
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+              placeholder="Optional"
+              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-[#070D1A]"
+            />
+          </div>
+          <div>
+            <label className="mb-1.5 block text-xs font-medium text-slate-600 dark:text-slate-300">
+              Address
+            </label>
+            <input
+              value={address}
+              onChange={(e) => setAddress(e.target.value)}
+              placeholder="Optional"
+              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-[#070D1A]"
+            />
+          </div>
         </div>
 
-        <label className="mt-4 flex items-start gap-2.5 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600 dark:border-slate-800 dark:bg-[#070D1A] dark:text-slate-300">
+        <label className="mt-4 flex cursor-pointer items-start gap-2.5 rounded-lg border border-slate-200 bg-slate-50 p-3.5 text-xs text-slate-600 dark:border-slate-800 dark:bg-[#070D1A] dark:text-slate-300">
           <input
             type="checkbox"
             checked={consent}
@@ -257,17 +287,17 @@ export const ProfileView: React.FC = () => {
             className="mt-0.5 h-4 w-4 rounded border-slate-300 text-blue-600"
           />
           <span>
-            I grant informed consent for storing my facial biometric descriptors for attendance
-            verification.
+            I allow PARAKH to save my face match code for marking attendance. Camera photos are not
+            stored anywhere.
           </span>
         </label>
 
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
           {enrolledCount > 0 ? (
             <div className="flex items-center gap-3">
               <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
                 <CheckCircle2 className="h-4 w-4" />
-                Enrolled ({enrolledCount} samples)
+                Face Ready ({enrolledCount} photos saved)
               </span>
               <button
                 type="button"
@@ -275,13 +305,13 @@ export const ProfileView: React.FC = () => {
                 className="inline-flex items-center gap-1.5 rounded-lg border border-red-300 px-3 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50 dark:border-red-900/50 dark:text-red-400 dark:hover:bg-red-950/30"
               >
                 <Trash2 className="h-3.5 w-3.5" />
-                Delete My Biometrics
+                Remove My Face Data
               </button>
             </div>
           ) : (
             <span className="inline-flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
               <ShieldCheck className="h-4 w-4" />
-              Face not enrolled yet
+              Face photos not added yet
             </span>
           )}
 
@@ -297,12 +327,12 @@ export const ProfileView: React.FC = () => {
       </form>
 
       {/* Self Enrollment */}
-      <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-[#0D1628]">
+      <div className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6 dark:border-slate-800 dark:bg-[#0D1628]">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-sm font-semibold">Self-Service Face Enrollment</h2>
+            <h2 className="text-sm font-semibold">Add My Face Photos</h2>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Capture 3 angles (Straight, Slight Left, Slight Right) and save your template.
+              Take 3 quick photos (front, slightly left, slightly right) and save them.
             </p>
           </div>
           {samples.length === 3 && (
@@ -312,7 +342,7 @@ export const ProfileView: React.FC = () => {
               onClick={handleSelfEnroll}
               className="rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-700"
             >
-              Confirm & Save My Face
+              Save My Face Photos
             </button>
           )}
         </div>
@@ -320,33 +350,36 @@ export const ProfileView: React.FC = () => {
       </div>
 
       {/* Personal Attendance History */}
-      <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-[#0D1628]">
+      <div className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6 dark:border-slate-800 dark:bg-[#0D1628]">
         <h2 className="mb-3 text-sm font-semibold">My Attendance History</h2>
         {attendance.length === 0 ? (
           <p className="py-6 text-center text-xs text-slate-500 dark:text-slate-400">
-            No attendance records logged for your account yet.
+            No attendance marked for your account yet.
           </p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead>
                 <tr className="border-b border-slate-200 text-slate-500 dark:border-slate-800 dark:text-slate-400">
-                  <th className="py-2 pr-4 font-medium">Date</th>
-                  <th className="py-2 pr-4 font-medium">Session</th>
-                  <th className="py-2 pr-4 font-medium">Check-In</th>
-                  <th className="py-2 font-medium text-right">Status</th>
+                  <th className="py-3 pr-4 font-medium">Date</th>
+                  <th className="py-3 pr-4 font-medium">Session</th>
+                  <th className="py-3 pr-4 font-medium">Check-In Time</th>
+                  <th className="py-3 text-right font-medium">Status</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                 {attendance.map((a) => (
                   <tr key={a.id}>
-                    <td className="py-2.5 pr-4 font-mono tabular-nums">{a.dateKey}</td>
-                    <td className="py-2.5 pr-4">{a.sessionName}</td>
-                    <td className="py-2.5 pr-4 font-mono tabular-nums">
-                      {new Date(a.checkInAt).toLocaleTimeString()}
+                    <td className="py-3 pr-4 font-mono tabular-nums">{a.dateKey}</td>
+                    <td className="py-3 pr-4">{a.sessionName}</td>
+                    <td className="py-3 pr-4 font-mono tabular-nums">
+                      {new Date(a.checkInAt).toLocaleTimeString([], {
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      })}
                     </td>
-                    <td className="py-2.5 text-right font-semibold uppercase text-emerald-600 dark:text-emerald-400">
-                      {a.status}
+                    <td className="py-3 text-right font-semibold uppercase text-emerald-600 dark:text-emerald-400">
+                      {a.status.replace('_', ' ')}
                     </td>
                   </tr>
                 ))}

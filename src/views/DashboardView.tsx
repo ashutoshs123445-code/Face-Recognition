@@ -1,12 +1,9 @@
 import React, { useEffect, useState, useMemo } from 'react';
 import {
   Users,
-  CalendarCheck2,
   UserCheck,
   UserX,
   ScanFace,
-  CheckCircle2,
-  XCircle,
   Activity,
   ArrowRight,
   RefreshCw,
@@ -43,8 +40,8 @@ export const DashboardView: React.FC = () => {
       setLogs(l);
     } catch (err) {
       pushToast({
-        title: 'Failed to load dashboard data',
-        description: err instanceof Error ? err.message : 'Check Firestore connection.',
+        title: 'Could not load overview',
+        description: err instanceof Error ? err.message : 'Please refresh and try again.',
         variant: 'error',
       });
     } finally {
@@ -76,17 +73,13 @@ export const DashboardView: React.FC = () => {
     const dateLogs = logs.filter((l) => l.recognizedAt.slice(0, 10) === selectedDate);
     const attempts = dateLogs.length;
     const successes = dateLogs.filter((l) => l.status === 'recognized').length;
-    const failures = attempts - successes;
     const successRate = attempts > 0 ? Math.round((successes / attempts) * 100) : 0;
 
     return {
       totalRegistered,
-      todayAttendance: dateFilteredAttendance.length,
       presentCount,
       absentCount,
       attempts,
-      successes,
-      failures,
       successRate,
     };
   }, [people, attendance, logs, selectedDate, selectedSession]);
@@ -127,24 +120,24 @@ export const DashboardView: React.FC = () => {
   }, [people]);
 
   const kpiCards = [
-    { label: 'Registered Users', value: stats.totalRegistered, icon: Users },
-    { label: "Selected Date Attendance", value: stats.todayAttendance, icon: CalendarCheck2 },
+    { label: 'Total Members', value: stats.totalRegistered, icon: Users },
     { label: 'Present', value: stats.presentCount, icon: UserCheck },
     { label: 'Absent', value: stats.absentCount, icon: UserX },
-    { label: 'Recognition Attempts', value: stats.attempts, icon: ScanFace },
-    { label: 'Successful Matches', value: stats.successes, icon: CheckCircle2 },
-    { label: 'Rejected Attempts', value: stats.failures, icon: XCircle },
-    { label: 'Success Rate', value: `${stats.successRate}%`, icon: Activity },
+    {
+      label: 'Scan Accuracy',
+      value: stats.attempts > 0 ? `${stats.successRate}%` : '—',
+      icon: Activity,
+    },
   ];
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-7">
       {/* Header Controls */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Executive Dashboard</h1>
+          <h1 className="text-2xl font-bold tracking-tight">Overview</h1>
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-            Live attendance and biometric recognition metrics computed from Firestore records.
+            Daily check-ins, enrolled members, and attendance trends.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2.5">
@@ -158,7 +151,7 @@ export const DashboardView: React.FC = () => {
           <select
             value={selectedSession}
             onChange={(e) => setSelectedSession(e.target.value)}
-            aria-label="Filter attendance session"
+            aria-label="Filter session"
             className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium dark:border-slate-800 dark:bg-[#0D1628]"
           >
             <option value="all">All Sessions</option>
@@ -179,22 +172,22 @@ export const DashboardView: React.FC = () => {
           <button
             type="button"
             onClick={() => setRoute('recognize')}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-blue-700"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700"
           >
             <ScanFace className="h-3.5 w-3.5" />
-            Launch Scanner
+            Open Scanner
           </button>
         </div>
       </div>
 
-      {/* KPI Grid */}
-      <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-4">
+      {/* Summary Cards */}
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         {kpiCards.map((card) => {
           const Icon = card.icon;
           return (
             <div
               key={card.label}
-              className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-[#0D1628]"
+              className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-[#0D1628]"
             >
               <div className="flex items-center justify-between text-slate-500 dark:text-slate-400">
                 <span className="text-xs font-medium">{card.label}</span>
@@ -212,15 +205,14 @@ export const DashboardView: React.FC = () => {
         })}
       </div>
 
-      {/* Charts & Recent Activity */}
+      {/* Trend & Recent Check-ins */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        {/* Attendance Trend Chart */}
-        <div className="rounded-xl border border-slate-200 bg-white p-5 lg:col-span-7 dark:border-slate-800 dark:bg-[#0D1628]">
+        <div className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6 lg:col-span-7 dark:border-slate-800 dark:bg-[#0D1628]">
           <div className="mb-4 flex items-center justify-between gap-3">
             <div>
               <h2 className="text-sm font-semibold">Attendance Trend</h2>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Unique verified check-ins ending {selectedDate}
+                Daily check-ins up to {selectedDate}
               </p>
             </div>
             <div className="flex items-center gap-1 rounded-lg bg-slate-100 p-1 dark:bg-[#070D1A]">
@@ -278,16 +270,15 @@ export const DashboardView: React.FC = () => {
           )}
         </div>
 
-        {/* Recent Activity */}
-        <div className="rounded-xl border border-slate-200 bg-white p-5 lg:col-span-5 dark:border-slate-800 dark:bg-[#0D1628]">
+        <div className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6 lg:col-span-5 dark:border-slate-800 dark:bg-[#0D1628]">
           <div className="mb-4 flex items-center justify-between">
-            <h2 className="text-sm font-semibold">Recent Activity</h2>
+            <h2 className="text-sm font-semibold">Recent Check-Ins</h2>
             <button
               type="button"
               onClick={() => setRoute('attendance')}
               className="inline-flex items-center gap-1 text-xs font-medium text-blue-600 hover:underline dark:text-cyan-400"
             >
-              View all
+              See all
               <ArrowRight className="h-3 w-3" />
             </button>
           </div>
@@ -301,16 +292,24 @@ export const DashboardView: React.FC = () => {
           ) : attendance.length === 0 ? (
             <div className="py-10 text-center">
               <p className="text-sm font-medium text-slate-600 dark:text-slate-300">
-                No attendance records yet
+                No check-ins yet
               </p>
               <p className="mt-1 text-xs text-slate-400">
-                Run the live biometric scanner to record the first check-in.
+                Open the scanner to mark today&apos;s first attendance.
               </p>
+              <button
+                type="button"
+                onClick={() => setRoute('recognize')}
+                className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-blue-700"
+              >
+                <ScanFace className="h-3.5 w-3.5" />
+                Open Scanner
+              </button>
             </div>
           ) : (
             <div className="divide-y divide-slate-100 dark:divide-slate-800">
               {attendance.slice(0, 6).map((rec) => (
-                <div key={rec.id} className="flex items-center justify-between gap-3 py-2.5">
+                <div key={rec.id} className="flex items-center justify-between gap-3 py-3">
                   <div className="min-w-0">
                     <p className="truncate text-sm font-medium">{rec.name}</p>
                     <p className="truncate text-xs text-slate-500 dark:text-slate-400">
@@ -319,7 +318,7 @@ export const DashboardView: React.FC = () => {
                   </div>
                   <div className="text-right">
                     <span
-                      className={`text-xs font-semibold ${
+                      className={`text-xs font-semibold uppercase ${
                         rec.status === 'late'
                           ? 'text-amber-600 dark:text-amber-400'
                           : rec.status === 'absent'
@@ -327,7 +326,7 @@ export const DashboardView: React.FC = () => {
                             : 'text-emerald-600 dark:text-emerald-400'
                       }`}
                     >
-                      {rec.status.toUpperCase()}
+                      {rec.status.replace('_', ' ')}
                     </span>
                     <p className="font-mono text-[11px] text-slate-400 tabular-nums">
                       {new Date(rec.checkInAt).toLocaleTimeString([], {
@@ -343,21 +342,21 @@ export const DashboardView: React.FC = () => {
         </div>
       </div>
 
-      {/* Latest Registered Users */}
-      <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-[#0D1628]">
+      {/* Recently Added Members */}
+      <div className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6 dark:border-slate-800 dark:bg-[#0D1628]">
         <div className="mb-4 flex items-center justify-between">
           <div>
-            <h2 className="text-sm font-semibold">Latest Enrolled Users</h2>
+            <h2 className="text-sm font-semibold">Recently Added Members</h2>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Most recent biometric templates registered in Firestore.
+              Members ready for camera attendance.
             </p>
           </div>
           <button
             type="button"
             onClick={() => setRoute('register')}
-            className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+            className="rounded-lg border border-slate-200 px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
           >
-            Enroll New Person
+            Add Member
           </button>
         </div>
 
@@ -365,18 +364,18 @@ export const DashboardView: React.FC = () => {
           <div className="h-24 animate-pulse rounded-lg bg-slate-100 dark:bg-slate-800/60" />
         ) : latestPeople.length === 0 ? (
           <p className="py-6 text-center text-xs text-slate-500 dark:text-slate-400">
-            No registered biometric profiles found.
+            No members added yet.
           </p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead>
                 <tr className="border-b border-slate-200 text-slate-500 dark:border-slate-800 dark:text-slate-400">
-                  <th className="py-2.5 pr-4 font-medium">Name</th>
-                  <th className="py-2.5 pr-4 font-medium">ID Number</th>
-                  <th className="py-2.5 pr-4 font-medium">Department / Course</th>
-                  <th className="py-2.5 pr-4 font-medium">Organization</th>
-                  <th className="py-2.5 font-medium text-right">Samples</th>
+                  <th className="py-3 pr-4 font-medium">Name</th>
+                  <th className="py-3 pr-4 font-medium">ID Number</th>
+                  <th className="py-3 pr-4 font-medium">Department</th>
+                  <th className="py-3 pr-4 font-medium">Organization</th>
+                  <th className="py-3 font-medium text-right">Photos</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
@@ -390,11 +389,11 @@ export const DashboardView: React.FC = () => {
                       : 0;
                   return (
                     <tr key={p.uid} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
-                      <td className="py-2.5 pr-4 font-medium">{p.name}</td>
-                      <td className="py-2.5 pr-4 font-mono tabular-nums">{p.idNumber || '—'}</td>
-                      <td className="py-2.5 pr-4">{p.course || '—'}</td>
-                      <td className="py-2.5 pr-4">{p.college || '—'}</td>
-                      <td className="py-2.5 text-right font-mono tabular-nums">{count}</td>
+                      <td className="py-3 pr-4 font-medium">{p.name}</td>
+                      <td className="py-3 pr-4 font-mono tabular-nums">{p.idNumber || '—'}</td>
+                      <td className="py-3 pr-4">{p.course || '—'}</td>
+                      <td className="py-3 pr-4">{p.college || '—'}</td>
+                      <td className="py-3 text-right font-mono tabular-nums">{count}</td>
                     </tr>
                   );
                 })}

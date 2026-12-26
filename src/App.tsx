@@ -22,7 +22,7 @@ const WorkspaceRouter: React.FC = () => {
         <div className="space-y-3 text-center">
           <div className="mx-auto h-9 w-9 animate-spin rounded-full border-2 border-blue-600 border-t-transparent" />
           <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
-            Initializing biometric session...
+            Opening PARAKH...
           </p>
         </div>
       </div>

@@ -13,6 +13,9 @@ import { createApiApp } from '../server';
 describe('Email OTP System & Template', () => {
   beforeEach(() => {
     delete process.env.BREVO_API_KEY;
+    delete process.env.RESEND_API_KEY;
+    delete process.env.EMAIL_WEBHOOK_URL;
+    delete process.env.EMAIL_WEBHOOK_SECRET;
     delete process.env.EMAIL_FROM;
     delete process.env.SMTP_USER;
     delete process.env.SMTP_PASS;
@@ -21,6 +24,9 @@ describe('Email OTP System & Template', () => {
   afterEach(() => {
     vi.restoreAllMocks();
     delete process.env.BREVO_API_KEY;
+    delete process.env.RESEND_API_KEY;
+    delete process.env.EMAIL_WEBHOOK_URL;
+    delete process.env.EMAIL_WEBHOOK_SECRET;
     delete process.env.EMAIL_FROM;
     delete process.env.SMTP_USER;
     delete process.env.SMTP_PASS;
@@ -99,6 +105,65 @@ describe('Email OTP System & Template', () => {
     });
     expect(failRes.delivered).toBe(false);
     expect(failRes.code).toBe('delivery_failed');
+    expect(failRes.error).toContain('Unauthorized');
+
+    process.env.BREVO_API_KEY = '"xkeysib-quoted-key"';
+    const quotedFetch = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(JSON.stringify({ messageId: '<msg-q>' }), { status: 201 }),
+    );
+    const quotedRes = await sendEmailViaConfiguredProvider({
+      to: 'user@example.com',
+      subject: 'Test',
+      html: '<p>998877</p>',
+      text: '998877',
+    });
+    expect(quotedRes.delivered).toBe(true);
+    expect((quotedFetch.mock.lastCall?.[1]?.headers as Record<string, string>)['api-key']).toBe('xkeysib-quoted-key');
+
+    process.env.BREVO_API_KEY = 'xsmtpsib-wrong-key-type';
+    const smtpKeyRes = await sendEmailViaConfiguredProvider({
+      to: 'user@example.com',
+      subject: 'Test',
+      html: '<p>998877</p>',
+      text: '998877',
+    });
+    expect(smtpKeyRes.delivered).toBe(false);
+    expect(smtpKeyRes.error).toContain('xkeysib-');
+  });
+
+  it('supports Resend REST API and HTTPS Email Webhook delivery over Port 443', async () => {
+    process.env.RESEND_API_KEY = 're_test_key';
+    process.env.EMAIL_FROM = 'noreply@example.com';
+
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(JSON.stringify({ id: 're_msg_1' }), { status: 200 }),
+    );
+    const resendRes = await sendEmailViaConfiguredProvider({
+      to: 'user@example.com',
+      subject: 'Your Verification Code – PARAKH',
+      html: '<p>112233</p>',
+      text: '112233',
+    });
+    expect(resendRes.delivered).toBe(true);
+    expect(resendRes.provider).toBe('resend');
+    expect(resendRes.messageId).toBe('re_msg_1');
+
+    delete process.env.RESEND_API_KEY;
+    process.env.EMAIL_WEBHOOK_URL = 'https://script.google.com/macros/s/demo/exec';
+    process.env.EMAIL_WEBHOOK_SECRET = 'sec_123';
+
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(JSON.stringify({ ok: true, messageId: 'gas_1' }), { status: 200 }),
+    );
+    const webhookRes = await sendEmailViaConfiguredProvider({
+      to: 'user@example.com',
+      subject: 'Your Verification Code – PARAKH',
+      html: '<p>445566</p>',
+      text: '445566',
+    });
+    expect(webhookRes.delivered).toBe(true);
+    expect(webhookRes.provider).toBe('webhook');
+    expect(webhookRes.messageId).toBe('gas_1');
   });
 
   it('enforces 60s cooldown, 5m expiration, 5-attempt lockout, purpose isolation, and single-use verification via API routes', async () => {

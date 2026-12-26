@@ -113,18 +113,18 @@ export const AnalyticsView: React.FC = () => {
 
   const exportCsv = () => {
     downloadCsvReport(
-      `analytics-${startDate}-to-${endDate}.csv`,
-      ['Date', 'Present Count', 'Late Count', 'Total'],
+      `reports-${startDate}-to-${endDate}.csv`,
+      ['Date', 'On Time', 'Late', 'Total'],
       dailyBuckets.map((b) => [b.dateKey, b.present, b.late, b.present + b.late]),
     );
   };
 
   const exportPdf = () => {
     downloadPdfReport({
-      filename: `analytics-${startDate}-to-${endDate}.pdf`,
-      title: 'PARAKH — Analytics Summary',
-      subtitle: `Range: ${startDate} to ${endDate} · Recognition Success Rate: ${recognitionStats.rate}%`,
-      headers: ['Date', 'Present', 'Late', 'Total Attendance'],
+      filename: `reports-${startDate}-to-${endDate}.pdf`,
+      title: 'PARAKH — Attendance Summary',
+      subtitle: `Dates: ${startDate} to ${endDate} · Scan Accuracy: ${recognitionStats.rate}%`,
+      headers: ['Date', 'On Time', 'Late', 'Total'],
       rows: dailyBuckets.map((b) => [b.dateKey, b.present, b.late, b.present + b.late]),
     });
   };
@@ -133,30 +133,30 @@ export const AnalyticsView: React.FC = () => {
     <div className="space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Analytics & Reporting</h1>
+          <h1 className="text-2xl font-bold tracking-tight">Reports</h1>
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-            Attendance trends, recognition success rates, department distribution, and peak arrival hours.
+            Attendance summary by date, department breakdown, and busy check-in hours.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2.5">
           <input
             type="date"
             value={startDate}
             onChange={(e) => setStartDate(e.target.value)}
-            className="rounded-lg border border-slate-200 bg-white px-2.5 py-2 font-mono text-xs dark:border-slate-800 dark:bg-[#0D1628]"
+            className="rounded-lg border border-slate-200 bg-white px-3 py-2 font-mono text-xs dark:border-slate-800 dark:bg-[#0D1628]"
           />
           <span className="text-xs text-slate-400">to</span>
           <input
             type="date"
             value={endDate}
             onChange={(e) => setEndDate(e.target.value)}
-            className="rounded-lg border border-slate-200 bg-white px-2.5 py-2 font-mono text-xs dark:border-slate-800 dark:bg-[#0D1628]"
+            className="rounded-lg border border-slate-200 bg-white px-3 py-2 font-mono text-xs dark:border-slate-800 dark:bg-[#0D1628]"
           />
           <button
             type="button"
             onClick={exportCsv}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium dark:border-slate-800 dark:bg-[#0D1628]"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium dark:border-slate-800 dark:bg-[#0D1628]"
           >
             <FileSpreadsheet className="h-3.5 w-3.5" />
             CSV
@@ -164,7 +164,7 @@ export const AnalyticsView: React.FC = () => {
           <button
             type="button"
             onClick={exportPdf}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-2 text-xs font-semibold text-white hover:bg-blue-700"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-blue-700"
           >
             <Download className="h-3.5 w-3.5" />
             PDF
@@ -173,25 +173,25 @@ export const AnalyticsView: React.FC = () => {
       </div>
 
       {/* Summary Metrics */}
-      <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-4">
-        <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-[#0D1628]">
-          <p className="text-xs text-slate-500 dark:text-slate-400">Range Attendance</p>
+      <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+        <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-[#0D1628]">
+          <p className="text-xs text-slate-500 dark:text-slate-400">Total Check-Ins</p>
           <p className="mt-2 font-mono text-2xl font-bold tabular-nums">{rangeAttendance.length}</p>
         </div>
-        <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-[#0D1628]">
-          <p className="text-xs text-slate-500 dark:text-slate-400">Recognition Success Rate</p>
+        <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-[#0D1628]">
+          <p className="text-xs text-slate-500 dark:text-slate-400">Scan Accuracy</p>
           <p className="mt-2 font-mono text-2xl font-bold text-emerald-600 tabular-nums dark:text-emerald-400">
-            {recognitionStats.rate}%
+            {recognitionStats.total > 0 ? `${recognitionStats.rate}%` : '—'}
           </p>
         </div>
-        <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-[#0D1628]">
-          <p className="text-xs text-slate-500 dark:text-slate-400">Rejected Attempts</p>
+        <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-[#0D1628]">
+          <p className="text-xs text-slate-500 dark:text-slate-400">Missed Scans</p>
           <p className="mt-2 font-mono text-2xl font-bold text-amber-600 tabular-nums dark:text-amber-400">
             {recognitionStats.rejected}
           </p>
         </div>
-        <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-[#0D1628]">
-          <p className="text-xs text-slate-500 dark:text-slate-400">3-Angle Enrolled</p>
+        <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-[#0D1628]">
+          <p className="text-xs text-slate-500 dark:text-slate-400">Members Ready</p>
           <p className="mt-2 font-mono text-2xl font-bold tabular-nums">
             {enrollmentCoverage.multiAngle} / {enrollmentCoverage.total}
           </p>
@@ -200,17 +200,16 @@ export const AnalyticsView: React.FC = () => {
 
       {/* Charts Grid */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        {/* Daily Attendance Stacked Bar */}
-        <div className="rounded-xl border border-slate-200 bg-white p-5 lg:col-span-7 dark:border-slate-800 dark:bg-[#0D1628]">
-          <h2 className="text-sm font-semibold">Daily Attendance & Late Arrivals</h2>
+        <div className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6 lg:col-span-7 dark:border-slate-800 dark:bg-[#0D1628]">
+          <h2 className="text-sm font-semibold">Daily Check-Ins</h2>
           <p className="mb-4 text-xs text-slate-500 dark:text-slate-400">
-            Blue: on-time check-ins · Amber: late arrivals
+            Blue: on time · Amber: late
           </p>
           {loading ? (
             <div className="h-48 animate-pulse rounded bg-slate-100 dark:bg-slate-800/60" />
           ) : dailyBuckets.length === 0 ? (
             <p className="py-16 text-center text-xs text-slate-400">
-              No attendance records in this date range.
+              No attendance records between these dates.
             </p>
           ) : (
             <div className="flex h-48 items-end gap-2">
@@ -221,7 +220,7 @@ export const AnalyticsView: React.FC = () => {
                   <div
                     key={b.dateKey}
                     className="flex flex-1 flex-col items-center justify-end gap-1"
-                    title={`${b.dateKey}: ${b.present} present, ${b.late} late`}
+                    title={`${b.dateKey}: ${b.present} on time, ${b.late} late`}
                   >
                     <div
                       className="flex w-full flex-col justify-end overflow-hidden rounded-t bg-blue-600/80 dark:bg-cyan-500/80"
@@ -241,15 +240,14 @@ export const AnalyticsView: React.FC = () => {
           )}
         </div>
 
-        {/* Department Breakdown */}
-        <div className="rounded-xl border border-slate-200 bg-white p-5 lg:col-span-5 dark:border-slate-800 dark:bg-[#0D1628]">
-          <h2 className="mb-4 text-sm font-semibold">Department / Course Attendance</h2>
+        <div className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6 lg:col-span-5 dark:border-slate-800 dark:bg-[#0D1628]">
+          <h2 className="mb-4 text-sm font-semibold">By Department</h2>
           {deptBreakdown.length === 0 ? (
             <p className="py-16 text-center text-xs text-slate-400">
-              No department attendance data available.
+              No department data for these dates yet.
             </p>
           ) : (
-            <div className="space-y-3">
+            <div className="space-y-3.5">
               {deptBreakdown.map(([dept, count]) => (
                 <div key={dept}>
                   <div className="mb-1 flex justify-between text-xs">
@@ -270,10 +268,10 @@ export const AnalyticsView: React.FC = () => {
       </div>
 
       {/* Peak Arrival Hours */}
-      <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-[#0D1628]">
-        <h2 className="mb-1 text-sm font-semibold">Peak Attendance Periods (06:00 – 21:00)</h2>
+      <div className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6 dark:border-slate-800 dark:bg-[#0D1628]">
+        <h2 className="mb-1 text-sm font-semibold">Busy Check-In Hours (06:00 – 21:00)</h2>
         <p className="mb-4 text-xs text-slate-500 dark:text-slate-400">
-          Hourly distribution of biometric and manual check-ins.
+          Shows what time of day most members check in.
         </p>
         <div className="flex h-36 items-end gap-1.5">
           {peakHours.map((h) => (

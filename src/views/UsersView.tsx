@@ -73,8 +73,8 @@ export const UsersView: React.FC = () => {
       setPeople(p);
     } catch (err) {
       pushToast({
-        title: 'Directory load failed',
-        description: err instanceof Error ? err.message : 'Check Firestore permissions.',
+        title: 'Could not load members',
+        description: err instanceof Error ? err.message : 'Please try again.',
         variant: 'error',
       });
     } finally {
@@ -195,23 +195,23 @@ export const UsersView: React.FC = () => {
         phone: editPhone.trim(),
       });
       await writeAuditLog({
-        action: 'USER_UPDATED',
+        action: 'MEMBER_UPDATED',
         category: 'user_management',
         actorUid: user.uid,
         actorEmail: user.email || 'admin',
         actorRole: role,
         targetId: selectedUser.uid,
         targetLabel: editName.trim(),
-        details: 'Updated user profile details',
+        details: 'Updated member profile details',
         severity: 'info',
       });
-      pushToast({ title: 'User updated', variant: 'success' });
+      pushToast({ title: 'Member details saved', variant: 'success' });
       setSelectedUser(null);
       await loadDirectory();
     } catch (err) {
       pushToast({
-        title: 'Update failed',
-        description: err instanceof Error ? err.message : 'Error',
+        title: 'Could not save changes',
+        description: err instanceof Error ? err.message : 'Please try again.',
         variant: 'error',
       });
     }
@@ -221,12 +221,12 @@ export const UsersView: React.FC = () => {
     if (!user || !isAdmin) return;
     const nextStatus = row.status === 'active' ? 'deactivated' : 'active';
     const ok = await confirm({
-      title: `${nextStatus === 'deactivated' ? 'Deactivate' : 'Reactivate'} ${row.name}?`,
+      title: `${nextStatus === 'deactivated' ? 'Pause' : 'Activate'} ${row.name}?`,
       description:
         nextStatus === 'deactivated'
-          ? 'Deactivated profiles are excluded from biometric matching until reactivated.'
-          : 'Reactivating restores attendance scanning for this profile.',
-      confirmLabel: nextStatus === 'deactivated' ? 'Deactivate' : 'Reactivate',
+          ? 'Paused members will be skipped by the camera scanner until turned back on.'
+          : 'Turning this member back on allows camera attendance again.',
+      confirmLabel: nextStatus === 'deactivated' ? 'Pause Member' : 'Turn Back On',
       danger: nextStatus === 'deactivated',
     });
     if (!ok) return;
@@ -245,11 +245,11 @@ export const UsersView: React.FC = () => {
         severity: 'warning',
       });
       await loadDirectory();
-      pushToast({ title: `Account ${nextStatus}`, variant: 'info' });
+      pushToast({ title: nextStatus === 'active' ? 'Member activated' : 'Member paused', variant: 'info' });
     } catch (err) {
       pushToast({
-        title: 'Action failed',
-        description: err instanceof Error ? err.message : 'Error',
+        title: 'Could not update status',
+        description: err instanceof Error ? err.message : 'Please try again.',
         variant: 'error',
       });
     }
@@ -258,10 +258,10 @@ export const UsersView: React.FC = () => {
   const handleDeleteBiometrics = async (row: MergedUserRow) => {
     if (!user || !isAdmin || !row.personDocId) return;
     const ok = await confirm({
-      title: `Remove biometric template for ${row.name}?`,
+      title: `Remove face data for ${row.name}?`,
       description:
-        'This permanently removes the enrolled facial descriptors from Firestore. The person will need to re-enroll before scanning.',
-      confirmLabel: 'Delete Biometrics',
+        'This deletes their saved face photos. They will need to add their face again before scanning.',
+      confirmLabel: 'Remove Face Data',
       danger: true,
     });
     if (!ok) return;
@@ -269,22 +269,22 @@ export const UsersView: React.FC = () => {
     try {
       await deleteEnrolledBiometrics(row.personDocId);
       await writeAuditLog({
-        action: 'BIOMETRIC_TEMPLATE_DELETED',
+        action: 'FACE_DATA_DELETED',
         category: 'user_management',
         actorUid: user.uid,
         actorEmail: user.email || 'admin',
         actorRole: role,
         targetId: row.personDocId,
         targetLabel: row.name,
-        details: 'Administrator removed biometric template',
+        details: 'Admin removed saved face data',
         severity: 'critical',
       });
       await loadDirectory();
-      pushToast({ title: 'Biometric template removed', variant: 'info' });
+      pushToast({ title: 'Face data removed', variant: 'info' });
     } catch (err) {
       pushToast({
-        title: 'Deletion failed',
-        description: err instanceof Error ? err.message : 'Verify admin permissions.',
+        title: 'Could not remove face data',
+        description: err instanceof Error ? err.message : 'Check admin access.',
         variant: 'error',
       });
     }
@@ -295,7 +295,7 @@ export const UsersView: React.FC = () => {
     try {
       await updateUserRoleAndStatus({ uid: row.uid, role: nextRole });
       await writeAuditLog({
-        action: 'RBAC_ROLE_CHANGED',
+        action: 'ROLE_CHANGED',
         category: 'security',
         actorUid: user.uid,
         actorEmail: user.email || 'super_admin',
@@ -306,11 +306,11 @@ export const UsersView: React.FC = () => {
         severity: 'warning',
       });
       await loadDirectory();
-      pushToast({ title: `Role updated to ${nextRole}`, variant: 'success' });
+      pushToast({ title: 'Role updated', variant: 'success' });
     } catch (err) {
       pushToast({
-        title: 'Role update failed',
-        description: err instanceof Error ? err.message : 'Error',
+        title: 'Could not update role',
+        description: err instanceof Error ? err.message : 'Please try again.',
         variant: 'error',
       });
     }
@@ -318,8 +318,8 @@ export const UsersView: React.FC = () => {
 
   const handleBulkExport = () => {
     downloadCsvReport(
-      'users-directory.csv',
-      ['Name', 'ID Number', 'Email', 'Department', 'Organization', 'Role', 'Status', 'Face Enrolled', 'Samples'],
+      'members-list.csv',
+      ['Name', 'ID Number', 'Email', 'Department', 'Organization', 'Role', 'Status', 'Face Ready', 'Photos'],
       filteredRows.map((r) => [
         r.name,
         r.idNumber,
@@ -338,9 +338,9 @@ export const UsersView: React.FC = () => {
     <div className="space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">User Management</h1>
+          <h1 className="text-2xl font-bold tracking-tight">Members</h1>
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-            Search, filter, inspect enrollment status, manage roles, and export user records.
+            Search members, check who has added their face, and manage roles.
           </p>
         </div>
 
@@ -350,12 +350,12 @@ export const UsersView: React.FC = () => {
           className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100 dark:border-slate-800 dark:bg-[#0D1628] dark:text-slate-200 dark:hover:bg-slate-800"
         >
           <FileSpreadsheet className="h-3.5 w-3.5" />
-          Bulk CSV Export
+          Download CSV
         </button>
       </div>
 
       {/* Controls */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-3.5 dark:border-slate-800 dark:bg-[#0D1628]">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-[#0D1628]">
         <div className="relative min-w-[220px] flex-1">
           <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
           <input
@@ -365,12 +365,12 @@ export const UsersView: React.FC = () => {
               setLocalSearch(e.target.value);
               setPage(1);
             }}
-            placeholder="Filter by name, ID, email, or department..."
+            placeholder="Search by name, ID, email, or department..."
             className="w-full rounded-lg border border-slate-200 bg-slate-50 py-2 pr-3 pl-8 text-xs dark:border-slate-700 dark:bg-[#070D1A]"
           />
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2.5">
           <select
             value={enrollFilter}
             onChange={(e) => {
@@ -379,9 +379,9 @@ export const UsersView: React.FC = () => {
             }}
             className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs dark:border-slate-700 dark:bg-[#070D1A]"
           >
-            <option value="all">All Enrollment States</option>
-            <option value="enrolled">Enrolled Only</option>
-            <option value="unenrolled">Not Enrolled</option>
+            <option value="all">All Members</option>
+            <option value="enrolled">Face Ready</option>
+            <option value="unenrolled">Face Needed</option>
           </select>
 
           <select
@@ -391,7 +391,7 @@ export const UsersView: React.FC = () => {
           >
             <option value="name">Sort: Name</option>
             <option value="idNumber">Sort: ID Number</option>
-            <option value="enrolled">Sort: Enrollment</option>
+            <option value="enrolled">Sort: Face Status</option>
           </select>
         </div>
       </div>
@@ -399,66 +399,70 @@ export const UsersView: React.FC = () => {
       {/* Table */}
       <div className="rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-[#0D1628]">
         {loading ? (
-          <div className="space-y-2 p-5">
+          <div className="space-y-2.5 p-5">
             {[1, 2, 3, 4].map((i) => (
-              <div key={i} className="h-10 animate-pulse rounded bg-slate-100 dark:bg-slate-800/60" />
+              <div key={i} className="h-11 animate-pulse rounded bg-slate-100 dark:bg-slate-800/60" />
             ))}
           </div>
         ) : pagedRows.length === 0 ? (
           <p className="py-12 text-center text-sm text-slate-500 dark:text-slate-400">
-            No users match your search criteria.
+            No members match your search.
           </p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead>
                 <tr className="border-b border-slate-200 text-slate-500 dark:border-slate-800 dark:text-slate-400">
-                  <th className="px-4 py-3 font-medium">User</th>
-                  <th className="px-4 py-3 font-medium">ID Number</th>
-                  <th className="px-4 py-3 font-medium">Department</th>
-                  <th className="px-4 py-3 font-medium">Biometrics</th>
-                  <th className="px-4 py-3 font-medium">Role</th>
-                  <th className="px-4 py-3 font-medium">Status</th>
-                  <th className="px-4 py-3 text-right font-medium">Actions</th>
+                  <th className="px-5 py-3.5 font-medium">Member</th>
+                  <th className="px-5 py-3.5 font-medium">ID Number</th>
+                  <th className="px-5 py-3.5 font-medium">Department</th>
+                  <th className="px-5 py-3.5 font-medium">Face Setup</th>
+                  <th className="px-5 py-3.5 font-medium">Access</th>
+                  <th className="px-5 py-3.5 font-medium">Status</th>
+                  <th className="px-5 py-3.5 text-right font-medium">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                 {pagedRows.map((row) => (
                   <tr key={row.uid} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
-                    <td className="px-4 py-3">
+                    <td className="px-5 py-3.5">
                       <p className="font-medium">{row.name}</p>
-                      {row.email && (
-                        <p className="text-[11px] text-slate-400">{row.email}</p>
-                      )}
+                      {row.email && <p className="text-[11px] text-slate-400">{row.email}</p>}
                     </td>
-                    <td className="px-4 py-3 font-mono tabular-nums">{row.idNumber || '—'}</td>
-                    <td className="px-4 py-3">{row.department || '—'}</td>
-                    <td className="px-4 py-3">
+                    <td className="px-5 py-3.5 font-mono tabular-nums">{row.idNumber || '—'}</td>
+                    <td className="px-5 py-3.5">{row.department || '—'}</td>
+                    <td className="px-5 py-3.5">
                       {row.enrolled ? (
                         <span className="font-semibold text-emerald-600 dark:text-emerald-400">
-                          Enrolled ({row.sampleCount})
+                          Face Ready ({row.sampleCount})
                         </span>
                       ) : (
                         <span className="text-slate-400">Pending</span>
                       )}
                     </td>
-                    <td className="px-4 py-3">
+                    <td className="px-5 py-3.5">
                       {isSuperAdmin && row.hasUserDoc ? (
                         <select
                           value={row.role}
                           onChange={(e) => handleRoleChange(row, e.target.value as UserRole)}
                           className="rounded border border-slate-200 bg-transparent px-2 py-1 text-xs dark:border-slate-700"
                         >
-                          <option value="user">User</option>
+                          <option value="user">Member</option>
                           <option value="operator">Operator</option>
                           <option value="admin">Admin</option>
-                          <option value="super_admin">Super Admin</option>
+                          <option value="super_admin">Owner</option>
                         </select>
                       ) : (
-                        <span className="capitalize">{row.role.replace('_', ' ')}</span>
+                        <span className="capitalize">
+                          {row.role === 'super_admin'
+                            ? 'Owner'
+                            : row.role === 'user'
+                              ? 'Member'
+                              : row.role}
+                        </span>
                       )}
                     </td>
-                    <td className="px-4 py-3">
+                    <td className="px-5 py-3.5">
                       <span
                         className={`font-semibold uppercase ${
                           row.status === 'active'
@@ -466,16 +470,16 @@ export const UsersView: React.FC = () => {
                             : 'text-amber-600 dark:text-amber-400'
                         }`}
                       >
-                        {row.status}
+                        {row.status === 'active' ? 'Active' : 'Paused'}
                       </span>
                     </td>
-                    <td className="px-4 py-3 text-right">
+                    <td className="px-5 py-3.5 text-right">
                       <div className="inline-flex items-center gap-1">
                         <button
                           type="button"
                           onClick={() => openProfileDrawer(row)}
                           className="rounded p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white"
-                          title="Inspect profile"
+                          title="View details"
                         >
                           <Eye className="h-3.5 w-3.5" />
                         </button>
@@ -484,7 +488,7 @@ export const UsersView: React.FC = () => {
                             type="button"
                             onClick={() => handleToggleStatus(row)}
                             className="rounded p-1.5 text-slate-500 hover:bg-slate-100 hover:text-amber-600 dark:text-slate-400 dark:hover:bg-slate-800"
-                            title={row.status === 'active' ? 'Deactivate account' : 'Activate account'}
+                            title={row.status === 'active' ? 'Pause member' : 'Turn member back on'}
                           >
                             {row.status === 'active' ? (
                               <UserX className="h-3.5 w-3.5" />
@@ -498,7 +502,7 @@ export const UsersView: React.FC = () => {
                             type="button"
                             onClick={() => handleDeleteBiometrics(row)}
                             className="rounded p-1.5 text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30"
-                            title="Delete biometric enrollment"
+                            title="Remove saved face photos"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>
@@ -513,9 +517,9 @@ export const UsersView: React.FC = () => {
         )}
 
         {/* Pagination */}
-        <div className="flex items-center justify-between border-t border-slate-200 px-4 py-3 text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400">
+        <div className="flex items-center justify-between border-t border-slate-200 px-5 py-3.5 text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400">
           <span className="font-mono tabular-nums">
-            Showing {pagedRows.length} of {filteredRows.length} profiles
+            Showing {pagedRows.length} of {filteredRows.length} members
           </span>
           <div className="flex items-center gap-2">
             <button
@@ -543,7 +547,7 @@ export const UsersView: React.FC = () => {
         </div>
       </div>
 
-      {/* Profile Modal */}
+      {/* Member Details Modal */}
       {selectedUser && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-xs">
           <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-xl border border-slate-200 bg-white p-6 shadow-xl dark:border-slate-800 dark:bg-[#0D1628]">
@@ -564,9 +568,9 @@ export const UsersView: React.FC = () => {
             </div>
 
             {isAdmin && (
-              <div className="mt-4 space-y-2.5 border-t border-slate-200 pt-4 dark:border-slate-800">
+              <div className="mt-4 space-y-3 border-t border-slate-200 pt-4 dark:border-slate-800">
                 <p className="text-xs font-semibold">Edit Details</p>
-                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <input
                     value={editName}
                     onChange={(e) => setEditName(e.target.value)}
@@ -603,9 +607,9 @@ export const UsersView: React.FC = () => {
             )}
 
             <div className="mt-5 border-t border-slate-200 pt-4 dark:border-slate-800">
-              <p className="mb-2 text-xs font-semibold">Recent Attendance History</p>
+              <p className="mb-2 text-xs font-semibold">Recent Attendance</p>
               {selectedHistory.length === 0 ? (
-                <p className="text-xs text-slate-400">No attendance history found.</p>
+                <p className="text-xs text-slate-400">No attendance marked yet.</p>
               ) : (
                 <div className="space-y-1.5 text-xs">
                   {selectedHistory.map((h) => (

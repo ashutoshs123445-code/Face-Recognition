@@ -1,0 +1,6 @@
+{
+  "name": "Face Recognition System",
+  "description": "Face recognition attendance and enrollment system using face-api.js and Firebase.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

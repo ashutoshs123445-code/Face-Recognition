@@ -1,0 +1,219 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "Authenticated user account and profile metadata",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "email": { "type": "string", "maxLength": 160 },
+        "idNumber": { "type": "string", "maxLength": 64 },
+        "course": { "type": "string", "maxLength": 120 },
+        "department": { "type": "string", "maxLength": 120 },
+        "college": { "type": "string", "maxLength": 160 },
+        "phone": { "type": "string", "maxLength": 32 },
+        "address": { "type": "string", "maxLength": 300 },
+        "role": { "type": "string", "enum": ["user", "operator", "admin", "super_admin"] },
+        "status": { "type": "string", "enum": ["active", "deactivated"] },
+        "biometricConsent": { "type": "boolean" },
+        "consentUpdatedAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "role", "status"]
+    },
+    "AdminGrant": {
+      "title": "AdminGrant",
+      "description": "Trusted RBAC role grant document",
+      "type": "object",
+      "properties": {
+        "role": { "type": "string", "enum": ["operator", "admin", "super_admin"] },
+        "active": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["role", "active"]
+    },
+    "PersonBiometric": {
+      "title": "PersonBiometric",
+      "description": "Enrolled multi-angle facial biometric descriptors and consent status",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "idNumber": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "course": { "type": "string", "maxLength": 120 },
+        "department": { "type": "string", "maxLength": 120 },
+        "college": { "type": "string", "maxLength": 160 },
+        "phone": { "type": "string", "maxLength": 32 },
+        "address": { "type": "string", "maxLength": 300 },
+        "userUid": { "type": "string", "maxLength": 128 },
+        "descriptors": { "type": "object" },
+        "embeddingModel": { "type": "string", "maxLength": 64 },
+        "qualityScores": { "type": "array" },
+        "enrolledBy": { "type": "string", "maxLength": 128 },
+        "consentGranted": { "type": "boolean" },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "idNumber", "descriptors", "consentGranted", "active", "enrolledBy"]
+    },
+    "AttendanceRecord": {
+      "title": "AttendanceRecord",
+      "description": "Session-scoped idempotent attendance log",
+      "type": "object",
+      "properties": {
+        "idempotencyKey": { "type": "string", "maxLength": 200 },
+        "personUid": { "type": "string", "maxLength": 128 },
+        "userUid": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 120 },
+        "idNumber": { "type": "string", "maxLength": 64 },
+        "department": { "type": "string", "maxLength": 120 },
+        "sessionId": { "type": "string", "maxLength": 128 },
+        "sessionName": { "type": "string", "maxLength": 120 },
+        "dateKey": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "status": { "type": "string", "enum": ["present", "late", "absent", "excused", "checked_out"] },
+        "checkInAt": { "type": "string", "maxLength": 64 },
+        "checkOutAt": { "type": "string", "maxLength": 64 },
+        "distance": { "type": "number" },
+        "confidenceScore": { "type": "number" },
+        "livenessVerified": { "type": "boolean" },
+        "source": { "type": "string", "enum": ["biometric", "manual", "correction"] },
+        "modifiedBy": { "type": "string", "maxLength": 128 },
+        "correctionReason": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["personUid", "name", "sessionId", "dateKey", "status", "source", "modifiedBy"]
+    },
+    "RecognitionHistory": {
+      "title": "RecognitionHistory",
+      "description": "Legacy recognition audit record",
+      "type": "object",
+      "properties": {
+        "personUid": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 120 },
+        "idNumber": { "type": "string", "maxLength": 64 },
+        "distance": { "type": "number" },
+        "confidenceScore": { "type": "number" },
+        "sessionId": { "type": "string", "maxLength": 128 },
+        "recognizedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["personUid", "name", "recognizedAt"]
+    },
+    "RecognitionLog": {
+      "title": "RecognitionLog",
+      "description": "Detailed recognition and rejection telemetry",
+      "type": "object",
+      "properties": {
+        "personUid": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 120 },
+        "idNumber": { "type": "string", "maxLength": 64 },
+        "status": {
+          "type": "string",
+          "enum": ["recognized", "rejected_unknown", "rejected_ambiguous", "rejected_quality", "rejected_multiface", "rejected_liveness"]
+        },
+        "distance": { "type": "number" },
+        "confidenceScore": { "type": "number" },
+        "qualityScore": { "type": "number" },
+        "livenessPassed": { "type": "boolean" },
+        "sessionId": { "type": "string", "maxLength": 128 },
+        "operatorUid": { "type": "string", "maxLength": 128 },
+        "recognizedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "status", "operatorUid", "recognizedAt"]
+    },
+    "AttendanceSession": {
+      "title": "AttendanceSession",
+      "description": "Configurable attendance window and late cutoff",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "maxLength": 120 },
+        "department": { "type": "string", "maxLength": 120 },
+        "startTime": { "type": "string", "pattern": "^\\d{2}:\\d{2}$" },
+        "lateAfterTime": { "type": "string", "pattern": "^\\d{2}:\\d{2}$" },
+        "endTime": { "type": "string", "pattern": "^\\d{2}:\\d{2}$" },
+        "allowCheckOut": { "type": "boolean" },
+        "active": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "startTime", "lateAfterTime", "endTime", "active"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable administrative and security event log",
+      "type": "object",
+      "properties": {
+        "action": { "type": "string", "maxLength": 120 },
+        "category": { "type": "string", "enum": ["auth", "enrollment", "recognition", "attendance", "user_management", "security", "settings"] },
+        "actorUid": { "type": "string", "maxLength": 128 },
+        "actorEmail": { "type": "string", "maxLength": 160 },
+        "actorRole": { "type": "string", "enum": ["user", "operator", "admin", "super_admin"] },
+        "targetId": { "type": "string", "maxLength": 128 },
+        "targetLabel": { "type": "string", "maxLength": 200 },
+        "details": { "type": "string", "maxLength": 1000 },
+        "severity": { "type": "string", "enum": ["info", "warning", "critical"] },
+        "timestamp": { "type": "string", "format": "date-time" }
+      },
+      "required": ["action", "category", "actorUid", "actorRole", "details", "severity", "timestamp"]
+    },
+    "SystemSettings": {
+      "title": "SystemSettings",
+      "description": "Global calibrated biometric thresholds and retention policy",
+      "type": "object",
+      "properties": {
+        "recognitionThreshold": { "type": "number" },
+        "ambiguityMargin": { "type": "number" },
+        "minQualityScore": { "type": "number" },
+        "minSharpness": { "type": "number" },
+        "minBrightness": { "type": "number" },
+        "maxBrightness": { "type": "number" },
+        "requireLivenessChallenge": { "type": "boolean" },
+        "stabilityFramesRequired": { "type": "number" },
+        "defaultSessionId": { "type": "string", "maxLength": 128 },
+        "retentionDays": { "type": "number" },
+        "apiBackendMode": { "type": "string", "enum": ["auto", "browser_only", "external_fastapi"] },
+        "externalFastApiUrl": { "type": "string", "maxLength": 300 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["recognitionThreshold", "ambiguityMargin", "minQualityScore"]
+    }
+  },
+  "firestore": {
+    "/users/{uid}": {
+      "schema": { "$ref": "#/entities/User" },
+      "description": "User profiles and account roles"
+    },
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminGrant" },
+      "description": "RBAC admin and operator role grants"
+    },
+    "/people/{personId}": {
+      "schema": { "$ref": "#/entities/PersonBiometric" },
+      "description": "Enrolled facial biometric templates"
+    },
+    "/attendance/{recordId}": {
+      "schema": { "$ref": "#/entities/AttendanceRecord" },
+      "description": "Session-scoped attendance records"
+    },
+    "/recognitionHistory/{docId}": {
+      "schema": { "$ref": "#/entities/RecognitionHistory" },
+      "description": "Legacy recognition history records"
+    },
+    "/recognition_logs/{docId}": {
+      "schema": { "$ref": "#/entities/RecognitionLog" },
+      "description": "Detailed biometric recognition and rejection logs"
+    },
+    "/attendance_sessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/AttendanceSession" },
+      "description": "Attendance session windows"
+    },
+    "/audit_logs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Immutable audit trail"
+    },
+    "/system_settings/{docId}": {
+      "schema": { "$ref": "#/entities/SystemSettings" },
+      "description": "Global biometric system settings"
+    }
+  }
+}

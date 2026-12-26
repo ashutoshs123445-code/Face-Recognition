@@ -1,0 +1,296 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && (
+        request.auth.token.email_verified == true ||
+        request.auth.token.firebase.sign_in_provider == 'phone'
+      );
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOwner(uid) {
+      return isVerified() && request.auth.uid == uid;
+    }
+
+    function isSuperAdmin() {
+      return isVerified() && (
+        (request.auth.token.email_verified == true && request.auth.token.email == 'ashutoshs123445@gmail.com') ||
+        (exists(/databases/$(database)/documents/admins/$(request.auth.uid)) &&
+         get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.active == true &&
+         get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.role == 'super_admin')
+      );
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        request.auth.uid == '8E9MCiPH3uQQiuIKyECsG6wd67q2' ||
+        isSuperAdmin() ||
+        (exists(/databases/$(database)/documents/admins/$(request.auth.uid)) &&
+         get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.active == true &&
+         get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.role in ['admin', 'super_admin'])
+      );
+    }
+
+    function isOperator() {
+      return isVerified() && (
+        isAdmin() ||
+        (exists(/databases/$(database)/documents/admins/$(request.auth.uid)) &&
+         get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.active == true &&
+         get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.role in ['operator', 'admin', 'super_admin'])
+      );
+    }
+
+    function isValidUser(data) {
+      return data.keys().hasAll(['name', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'name', 'email', 'idNumber', 'course', 'department', 'college',
+          'phone', 'address', 'role', 'status', 'biometricConsent',
+          'consentUpdatedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+        (!('email' in data) || (data.email is string && data.email.size() <= 160)) &&
+        (!('idNumber' in data) || (data.idNumber is string && data.idNumber.size() <= 64)) &&
+        (!('course' in data) || (data.course is string && data.course.size() <= 120)) &&
+        (!('department' in data) || (data.department is string && data.department.size() <= 120)) &&
+        (!('college' in data) || (data.college is string && data.college.size() <= 160)) &&
+        (!('phone' in data) || (data.phone is string && data.phone.size() <= 32)) &&
+        (!('address' in data) || (data.address is string && data.address.size() <= 300)) &&
+        (!('role' in data) || data.role in ['user', 'operator', 'admin', 'super_admin']) &&
+        (!('status' in data) || data.status in ['active', 'deactivated']) &&
+        (!('biometricConsent' in data) || data.biometricConsent is bool) &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidPerson(data) {
+      return data.keys().hasAll(['name', 'idNumber', 'descriptors', 'consentGranted', 'active', 'enrolledBy', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'name', 'idNumber', 'course', 'department', 'college', 'phone',
+          'address', 'userUid', 'descriptors', 'embeddingModel', 'qualityScores',
+          'enrolledBy', 'consentGranted', 'active', 'createdAt', 'updatedAt'
+        ]) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+        data.idNumber is string && data.idNumber.size() >= 1 && data.idNumber.size() <= 64 &&
+        (!('course' in data) || (data.course is string && data.course.size() <= 120)) &&
+        (!('department' in data) || (data.department is string && data.department.size() <= 120)) &&
+        (!('college' in data) || (data.college is string && data.college.size() <= 160)) &&
+        (!('phone' in data) || (data.phone is string && data.phone.size() <= 32)) &&
+        (!('address' in data) || (data.address is string && data.address.size() <= 300)) &&
+        (!('userUid' in data) || data.userUid == null || (data.userUid is string && data.userUid.size() <= 128)) &&
+        data.descriptors is map &&
+        data.descriptors.keys().hasAll(['sample1', 'sample2', 'sample3']) &&
+        data.descriptors.keys().hasOnly(['sample1', 'sample2', 'sample3']) &&
+        data.descriptors.sample1 is list && data.descriptors.sample1.size() == 128 &&
+        data.descriptors.sample2 is list && data.descriptors.sample2.size() == 128 &&
+        data.descriptors.sample3 is list && data.descriptors.sample3.size() == 128 &&
+        (!('embeddingModel' in data) || (data.embeddingModel is string && data.embeddingModel.size() <= 64)) &&
+        (!('qualityScores' in data) || (data.qualityScores is list && data.qualityScores.size() <= 3 && (data.qualityScores.size() == 0 || data.qualityScores[0] is number))) &&
+        data.enrolledBy is string && data.enrolledBy == request.auth.uid &&
+        data.consentGranted == true &&
+        data.active is bool &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidAttendance(data) {
+      return data.keys().hasAll(['idempotencyKey', 'personUid', 'name', 'sessionId', 'sessionName', 'dateKey', 'status', 'checkInAt', 'livenessVerified', 'source', 'modifiedBy']) &&
+        data.keys().hasOnly([
+          'idempotencyKey', 'personUid', 'userUid', 'name', 'idNumber', 'department',
+          'sessionId', 'sessionName', 'dateKey', 'status', 'checkInAt', 'checkOutAt',
+          'distance', 'confidenceScore', 'livenessVerified', 'source', 'modifiedBy',
+          'correctionReason', 'createdAt', 'updatedAt'
+        ]) &&
+        data.idempotencyKey is string && data.idempotencyKey.size() <= 200 &&
+        data.personUid is string && data.personUid.size() >= 1 && data.personUid.size() <= 128 &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+        data.sessionId is string && data.sessionId.size() >= 1 && data.sessionId.size() <= 128 &&
+        data.sessionName is string && data.sessionName.size() >= 1 && data.sessionName.size() <= 120 &&
+        data.dateKey is string && data.dateKey.matches('^\\d{4}-\\d{2}-\\d{2}$') &&
+        data.status in ['present', 'late', 'absent', 'excused', 'checked_out'] &&
+        data.checkInAt is string && data.checkInAt.size() <= 64 &&
+        (!('checkOutAt' in data) || (data.checkOutAt is string && data.checkOutAt.size() <= 64)) &&
+        data.livenessVerified is bool &&
+        data.source in ['biometric', 'manual', 'correction'] &&
+        data.modifiedBy is string && data.modifiedBy == request.auth.uid &&
+        (!('correctionReason' in data) || (data.correctionReason is string && data.correctionReason.size() <= 500));
+    }
+
+    function isValidAuditLog(data) {
+      return data.keys().hasAll(['action', 'category', 'actorUid', 'actorRole', 'details', 'severity', 'timestamp']) &&
+        data.keys().hasOnly(['action', 'category', 'actorUid', 'actorEmail', 'actorRole', 'targetId', 'targetLabel', 'details', 'severity', 'timestamp']) &&
+        data.action is string && data.action.size() >= 1 && data.action.size() <= 120 &&
+        data.category in ['auth', 'enrollment', 'recognition', 'attendance', 'user_management', 'security', 'settings'] &&
+        data.actorUid is string && data.actorUid == request.auth.uid &&
+        (!('actorEmail' in data) || (data.actorEmail is string && data.actorEmail.size() <= 160)) &&
+        data.actorRole in ['user', 'operator', 'admin', 'super_admin'] &&
+        (!('targetId' in data) || (data.targetId is string && data.targetId.size() <= 128)) &&
+        (!('targetLabel' in data) || (data.targetLabel is string && data.targetLabel.size() <= 200)) &&
+        data.details is string && data.details.size() >= 1 && data.details.size() <= 1000 &&
+        data.severity in ['info', 'warning', 'critical'] &&
+        data.timestamp == request.time;
+    }
+
+    // Users collection (PII protected: owner or operator/admin only)
+    match /users/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isOperator());
+      allow list: if isOperator() || (request.auth != null && request.auth.token.email_verified == true && resource.data.email == request.auth.token.email);
+      allow create: if isValidId(uid) && isOwner(uid) && isValidUser(incoming()) &&
+        (!('role' in incoming()) || incoming().role == 'user') &&
+        (!('status' in incoming()) || incoming().status == 'active') &&
+        (!('createdAt' in incoming()) || incoming().createdAt == request.time);
+      allow update: if isValidId(uid) && isValidUser(incoming()) && (
+        isAdmin() ||
+        (isOwner(uid) &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'email', 'idNumber', 'course', 'department', 'college',
+            'phone', 'address', 'biometricConsent', 'consentUpdatedAt', 'updatedAt'
+          ]) &&
+          (!('createdAt' in existing()) || incoming().createdAt == existing().createdAt))
+      );
+      allow delete: if isValidId(uid) && isSuperAdmin();
+    }
+
+    // Admin & Operator RBAC grants
+    match /admins/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if isAdmin();
+      allow create, update: if isValidId(uid) && isSuperAdmin() &&
+        incoming().keys().hasAll(['role', 'active', 'updatedAt']) &&
+        incoming().keys().hasOnly(['role', 'active', 'updatedAt']) &&
+        incoming().role in ['operator', 'admin', 'super_admin'] &&
+        incoming().active is bool &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(uid) && isSuperAdmin();
+    }
+
+    // Biometric templates: strictly owner or operator/admin
+    match /people/{personId} {
+      allow get: if isValidId(personId) && (isOwner(personId) || isOperator());
+      allow list: if isOperator() || (isVerified() && resource.data.userUid == request.auth.uid);
+      allow create: if isValidId(personId) && isValidPerson(incoming()) &&
+        (isOperator() || isOwner(personId)) &&
+        (!('createdAt' in incoming()) || incoming().createdAt == request.time);
+      allow update: if isValidId(personId) && isValidPerson(incoming()) && (
+        isOperator() ||
+        (isOwner(personId) &&
+          (incoming().userUid == request.auth.uid || incoming().userUid == null) &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'idNumber', 'course', 'department', 'college', 'phone',
+            'address', 'userUid', 'descriptors', 'embeddingModel', 'qualityScores',
+            'enrolledBy', 'consentGranted', 'active', 'updatedAt'
+          ]))
+      );
+      allow delete: if isValidId(personId) && (isOwner(personId) || isAdmin());
+    }
+
+    // Attendance records
+    match /attendance/{recordId} {
+      allow get: if isValidId(recordId) && (isOperator() || (isVerified() && (existing().personUid == request.auth.uid || existing().userUid == request.auth.uid)));
+      allow list: if isOperator() || (isVerified() && (resource.data.personUid == request.auth.uid || resource.data.userUid == request.auth.uid));
+      allow create: if isValidId(recordId) && isOperator() && isValidAttendance(incoming()) &&
+        (!('createdAt' in incoming()) || incoming().createdAt == request.time);
+      allow update: if isValidId(recordId) && isValidAttendance(incoming()) &&
+        (!('createdAt' in existing()) || incoming().createdAt == existing().createdAt) &&
+        incoming().updatedAt == request.time && (
+          (isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'checkOutAt', 'source', 'modifiedBy', 'correctionReason', 'updatedAt'
+            ])) ||
+          (isOperator() &&
+            incoming().status == 'checked_out' &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'checkOutAt', 'modifiedBy', 'updatedAt'
+            ]))
+        );
+      allow delete: if isValidId(recordId) && isSuperAdmin();
+    }
+
+    // Legacy recognition history
+    match /recognitionHistory/{docId} {
+      allow get: if isValidId(docId) && (isOperator() || (isVerified() && existing().personUid == request.auth.uid));
+      allow list: if isOperator() || (isVerified() && resource.data.personUid == request.auth.uid);
+      allow create: if isValidId(docId) && isOperator() &&
+        incoming().keys().hasAll(['personUid', 'name', 'recognizedAt']) &&
+        incoming().keys().hasOnly(['personUid', 'name', 'idNumber', 'distance', 'confidenceScore', 'sessionId', 'recognizedAt']) &&
+        incoming().personUid is string && incoming().personUid.size() <= 128 &&
+        incoming().name is string && incoming().name.size() <= 120 &&
+        incoming().recognizedAt == request.time;
+      allow update, delete: if false;
+    }
+
+    // Recognition telemetry logs
+    match /recognition_logs/{docId} {
+      allow get, list: if isOperator();
+      allow create: if isValidId(docId) && isOperator() &&
+        incoming().keys().hasAll(['name', 'status', 'operatorUid', 'recognizedAt']) &&
+        incoming().keys().hasOnly(['personUid', 'name', 'idNumber', 'status', 'distance', 'confidenceScore', 'qualityScore', 'livenessPassed', 'sessionId', 'operatorUid', 'recognizedAt']) &&
+        incoming().name is string && incoming().name.size() <= 120 &&
+        incoming().status in ['recognized', 'rejected_unknown', 'rejected_ambiguous', 'rejected_quality', 'rejected_multiface', 'rejected_liveness'] &&
+        incoming().operatorUid == request.auth.uid &&
+        incoming().recognizedAt == request.time;
+      allow update, delete: if false;
+    }
+
+    // Attendance sessions
+    match /attendance_sessions/{sessionId} {
+      allow get, list: if isVerified();
+      allow create, update: if isValidId(sessionId) && isAdmin() &&
+        incoming().keys().hasAll(['name', 'department', 'startTime', 'lateAfterTime', 'endTime', 'allowCheckOut', 'active', 'updatedAt']) &&
+        incoming().keys().hasOnly(['name', 'department', 'startTime', 'lateAfterTime', 'endTime', 'allowCheckOut', 'active', 'updatedAt']) &&
+        incoming().name is string && incoming().name.size() >= 1 && incoming().name.size() <= 120 &&
+        incoming().department is string && incoming().department.size() <= 120 &&
+        incoming().startTime is string && incoming().startTime.matches('^\\d{2}:\\d{2}$') &&
+        incoming().lateAfterTime is string && incoming().lateAfterTime.matches('^\\d{2}:\\d{2}$') &&
+        incoming().endTime is string && incoming().endTime.matches('^\\d{2}:\\d{2}$') &&
+        incoming().allowCheckOut is bool &&
+        incoming().active is bool &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(sessionId) && isSuperAdmin();
+    }
+
+    // Immutable audit logs
+    match /audit_logs/{logId} {
+      allow get, list: if isAdmin();
+      allow create: if isValidId(logId) && isVerified() && isValidAuditLog(incoming());
+      allow update, delete: if false;
+    }
+
+    // Global settings
+    match /system_settings/{docId} {
+      allow get, list: if isVerified();
+      allow create, update: if isValidId(docId) && isAdmin() &&
+        incoming().keys().hasAll(['recognitionThreshold', 'ambiguityMargin', 'minQualityScore', 'updatedAt']) &&
+        incoming().keys().hasOnly([
+          'recognitionThreshold', 'ambiguityMargin', 'minQualityScore', 'minSharpness',
+          'minBrightness', 'maxBrightness', 'requireLivenessChallenge',
+          'stabilityFramesRequired', 'defaultSessionId', 'retentionDays',
+          'apiBackendMode', 'externalFastApiUrl', 'updatedAt'
+        ]) &&
+        incoming().recognitionThreshold is number &&
+        incoming().ambiguityMargin is number &&
+        incoming().minQualityScore is number &&
+        incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+  }
+}

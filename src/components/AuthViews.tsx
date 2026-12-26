@@ -14,7 +14,6 @@ import {
   KeyRound,
   RefreshCw,
   Clock,
-  Sparkles,
   UserCheck,
   Shield,
 } from 'lucide-react';
@@ -243,7 +242,16 @@ export const AuthViews: React.FC = () => {
 
         if (!resp.ok || !data.sent) {
           setStatusNotice(null);
-          setAuthError(mapEmailOtpApiError(data));
+          if (resp.status === 404 && !data.code) {
+            setAuthError({
+              code: 'backend/unavailable',
+              title: 'Email OTP backend not connected',
+              message:
+                'Static hosting cannot send Email OTPs without a Node backend URL (VITE_API_BASE_URL). Please use Continue with Google or connect the backend server.',
+            });
+          } else {
+            setAuthError(mapEmailOtpApiError(data));
+          }
           return false;
         }
 
@@ -418,7 +426,7 @@ export const AuthViews: React.FC = () => {
           await signInWithEmailAndPassword(auth, otpSession.email, loginPassword);
           setSuccessCopy({
             title: 'Email Verified & Signed In',
-            subtitle: 'Entering your Face Recognition System 2.0 workspace...',
+            subtitle: 'Opening your PARAKH workspace...',
           });
         } else {
           const cred = await createUserWithEmailAndPassword(auth, otpSession.email, suPassword);
@@ -522,7 +530,7 @@ export const AuthViews: React.FC = () => {
       setStatusNotice(null);
       setSuccessCopy({
         title: 'Google Sign-In Verified',
-        subtitle: 'Entering your Face Recognition System 2.0 workspace...',
+        subtitle: 'Opening your PARAKH workspace...',
       });
       setMode('success');
       window.setTimeout(() => {
@@ -595,54 +603,49 @@ export const AuthViews: React.FC = () => {
               <ScanFace className="h-5 w-5" />
             </div>
             <div>
-              <span className="block text-base font-bold tracking-tight text-white">
-                Face Recognition System 2.0
+              <span className="block text-base font-extrabold tracking-tight text-white">
+                PARAKH
               </span>
-              <span className="block text-xs text-cyan-300/80">
-                Biometric Access & Smart Attendance
+              <span className="block text-xs text-slate-400">
+                Smart Attendance &amp; Face Check-In
               </span>
             </div>
           </div>
 
           <div className="my-auto max-w-md space-y-6">
-            <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3.5 py-1.5 text-xs font-medium text-cyan-200">
-              <Sparkles className="h-3.5 w-3.5 text-cyan-400" />
-              <span>Email OTP + Liveness Verified Authentication</span>
-            </div>
-
             <h1 className="text-balance text-3xl leading-tight font-bold tracking-tight text-white">
-              Biometric attendance built for accuracy, privacy, and auditability.
+              Check in with a glance. Keep daily attendance effortless.
             </h1>
 
             <p className="text-sm leading-relaxed text-slate-300">
-              Multi-sample facial enrollment with quality gates, 6-digit Email OTP identity checks,
-              idempotent attendance recording, and role-based access control.
+              Designed for classrooms, labs, and teams—quick camera check-ins, verified email security,
+              and clean attendance records without extra hardware.
             </p>
 
-            <div className="space-y-3 rounded-2xl border border-white/10 bg-white/[0.04] p-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.1)]">
+            <div className="space-y-3.5 rounded-2xl border border-white/10 bg-white/[0.04] p-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.1)]">
               <div className="flex items-start gap-3">
                 <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-cyan-400" />
                 <p className="text-xs leading-relaxed text-slate-300">
-                  Cryptographic 6-digit Email OTP verification with 5-minute expiration and rate limiting.
+                  6-digit email OTP verification before every new account or credential sign-in.
                 </p>
               </div>
               <div className="flex items-start gap-3">
                 <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-cyan-400" />
                 <p className="text-xs leading-relaxed text-slate-300">
-                  Single-face lock with brightness, sharpness, and pose validation prior to matching.
+                  Live camera check-in with motion checks and automatic duplicate protection.
                 </p>
               </div>
               <div className="flex items-start gap-3">
                 <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-cyan-400" />
                 <p className="text-xs leading-relaxed text-slate-300">
-                  Consent-first enrollment with full CSV, PDF, and security audit reporting.
+                  Instant daily sheets, absentee lists, and CSV or PDF exports ready in one click.
                 </p>
               </div>
             </div>
           </div>
 
           <p className="text-xs text-slate-400">
-            Encrypted transport · Protected biometric descriptors · Role-based access control
+            PARAKH · parakh.ashutoshsingh.online
           </p>
         </div>
 
@@ -650,12 +653,12 @@ export const AuthViews: React.FC = () => {
         <div className="relative z-10 flex min-h-screen flex-col justify-between px-3.5 py-5 sm:px-8 lg:col-span-7 lg:px-14">
           {/* Top Bar */}
           <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2 lg:hidden">
+            <div className="flex items-center gap-2.5 lg:hidden">
               <div className="flex h-8 w-8 items-center justify-center rounded-xl border border-white/60 bg-white/70 text-blue-600 shadow-sm backdrop-blur-md dark:border-white/15 dark:bg-white/10 dark:text-cyan-400">
                 <ScanFace className="h-4 w-4" />
               </div>
-              <span className="text-sm font-bold tracking-tight whitespace-nowrap">
-                Face Recognition System 2.0
+              <span className="text-sm font-extrabold tracking-tight whitespace-nowrap">
+                PARAKH
               </span>
             </div>
 
@@ -701,10 +704,10 @@ export const AuthViews: React.FC = () => {
                       <div className="flex items-center justify-between gap-4">
                         <div className="space-y-1">
                           <h2 className="text-xl font-extrabold tracking-tight text-slate-900 sm:text-2xl dark:text-white">
-                            Welcome back
+                            Sign in to PARAKH
                           </h2>
                           <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-300">
-                            Sign in with Google or verify via 6-digit Email OTP.
+                            Continue with Google or verify using a 6-digit email code.
                           </p>
                         </div>
                         <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-white/60 bg-gradient-to-br from-blue-500/15 to-violet-500/15 text-blue-600 shadow-[inset_0_1px_0_rgba(255,255,255,0.6)] dark:border-white/15 dark:text-cyan-300">
@@ -1235,7 +1238,7 @@ export const AuthViews: React.FC = () => {
 
           {/* Footer */}
           <p className="text-center text-xs text-slate-500 dark:text-slate-400">
-            Face Recognition System 2.0 · Biometric Access & Smart Attendance
+            PARAKH · Smart Attendance &amp; Face Check-In
           </p>
         </div>
       </div>

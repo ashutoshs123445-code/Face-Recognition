@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="parakhBg" x1="6" y1="6" x2="58" y2="58" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0f172a" />
+      <stop offset="100%" stop-color="#1e293b" />
+    </linearGradient>
+    <linearGradient id="parakhAccent" x1="14" y1="12" x2="50" y2="52" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38bdf8" />
+      <stop offset="100%" stop-color="#3b82f6" />
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#parakhBg)" stroke="#334155" stroke-width="2" />
+  <path d="M16 22V16H22M42 16H48V22M48 42V48H42M22 48H16V42" stroke="url(#parakhAccent)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+  <path d="M24 44V20H34.5C39.2 20 42.5 23 42.5 27.5C42.5 32 39.2 35 34.5 35H29V44H24ZM29 30.6H34.1C36.3 30.6 37.6 29.4 37.6 27.5C37.6 25.6 36.3 24.4 34.1 24.4H29V30.6Z" fill="#f8fafc" />
+</svg>

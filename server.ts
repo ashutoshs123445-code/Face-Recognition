@@ -251,6 +251,32 @@ export function createApiApp(options?: { emailOtpService?: EmailOtpService }) {
   app.set('trust proxy', 1);
   app.use(express.json({ limit: '1mb' }));
 
+  const configuredOrigins = new Set(
+    [
+      process.env.APP_URL || '',
+      ...(process.env.ALLOWED_ORIGINS || '').split(','),
+      'https://parakh.ashutoshsingh.online',
+    ]
+      .map((s) => s.trim().replace(/\/$/, ''))
+      .filter(Boolean),
+  );
+
+  app.use((req, res, next) => {
+    const origin = (req.headers.origin || '').replace(/\/$/, '');
+    if (origin && configuredOrigins.has(origin)) {
+      res.setHeader('Access-Control-Allow-Origin', origin);
+      res.setHeader('Vary', 'Origin');
+      res.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS');
+      res.setHeader('Access-Control-Allow-Headers', 'Content-Type,Authorization');
+    }
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    if (req.method === 'OPTIONS') {
+      return res.status(204).end();
+    }
+    next();
+  });
+
   // Structured request logging
   app.use('/api', (req, res, next) => {
     const start = Date.now();
@@ -274,7 +300,9 @@ export function createApiApp(options?: { emailOtpService?: EmailOtpService }) {
   app.get('/api/v1/health', (_req, res) => {
     res.json({
       status: 'ok',
-      service: 'face-recognition-system-2.0-api',
+      service: 'parakh-api',
+      brand: 'PARAKH',
+      domain: 'parakh.ashutoshsingh.online',
       runtime: 'node-express',
       fastapiReferenceAvailable: fs.existsSync(path.join(__dirname, 'backend/app/main.py')),
       timestamp: new Date().toISOString(),
@@ -678,7 +706,7 @@ async function startServer() {
   }
 
   app.listen(PORT, '0.0.0.0', () => {
-    console.log(`Face Recognition System 2.0 listening on http://0.0.0.0:${PORT}`);
+    console.log(`PARAKH listening on http://0.0.0.0:${PORT}`);
   });
 }
 

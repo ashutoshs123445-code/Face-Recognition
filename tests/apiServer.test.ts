@@ -29,7 +29,7 @@ describe('Express Biometric API Security & Validation', () => {
     expect(res.status).toBe(200);
     const json = (await res.json()) as { status: string; service: string };
     expect(json.status).toBe('ok');
-    expect(json.service).toBe('face-recognition-system-2.0-api');
+    expect(json.service).toBe('parakh-api');
   });
 
   it('rejects unauthenticated access to protected RBAC and biometric routes', async () => {

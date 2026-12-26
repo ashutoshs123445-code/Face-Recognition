@@ -1,0 +1,16 @@
+{
+  "name": "PARAKH — Smart Face Attendance & Check-In",
+  "short_name": "PARAKH",
+  "description": "Take fast, reliable attendance with camera face check-in, 6-digit email OTP verification, and clean daily reports.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#070D1A",
+  "theme_color": "#070D1A",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

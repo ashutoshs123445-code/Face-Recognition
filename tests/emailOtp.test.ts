@@ -1,4 +1,4 @@
-import { describe, expect, it, afterEach, vi } from 'vitest';
+import { describe, expect, it, beforeEach, afterEach, vi } from 'vitest';
 import type { Server } from 'http';
 import {
   EmailOtpService,
@@ -11,6 +11,13 @@ import {
 import { createApiApp } from '../server';
 
 describe('Email OTP System & Template', () => {
+  beforeEach(() => {
+    delete process.env.BREVO_API_KEY;
+    delete process.env.EMAIL_FROM;
+    delete process.env.SMTP_USER;
+    delete process.env.SMTP_PASS;
+  });
+
   afterEach(() => {
     vi.restoreAllMocks();
     delete process.env.BREVO_API_KEY;
@@ -32,11 +39,11 @@ describe('Email OTP System & Template', () => {
     const rendered = renderOtpEmailHtml({
       userName: '<script>alert(1)</script>Ashutosh',
       otp: '482913',
-      appName: 'Face Recognition System 2.0',
+      appName: 'PARAKH',
       expiresMinutes: 5,
     });
 
-    expect(rendered.subject).toBe('Your Verification Code – Face Recognition System 2.0');
+    expect(rendered.subject).toBe('Your Verification Code – PARAKH');
     expect(rendered.html).toContain('Verify Your Email Address');
     expect(rendered.html).toContain('&lt;script&gt;alert(1)&lt;/script&gt;Ashutosh');
     expect(rendered.html).not.toContain('<script>alert(1)</script>');
@@ -45,7 +52,7 @@ describe('Email OTP System & Template', () => {
     expect(rendered.html).toContain('Never share this code with anyone.');
     expect(rendered.html).toContain('Our team will never ask you for your OTP.');
     expect(rendered.html).toContain("If you didn't request this verification, simply ignore this email.");
-    expect(rendered.html).toContain('2026 Face Recognition System 2.0. All rights reserved.');
+    expect(rendered.html).toContain('2026 PARAKH. All rights reserved.');
     expect(rendered.html).toContain('Secure Authentication System.');
     expect(rendered.html).toContain('#050814');
     expect(rendered.html).toContain('linear-gradient');
@@ -72,7 +79,7 @@ describe('Email OTP System & Template', () => {
     );
     const okRes = await sendEmailViaConfiguredProvider({
       to: 'user@example.com',
-      subject: 'Your Verification Code – Face Recognition System 2.0',
+      subject: 'Your Verification Code – PARAKH',
       html: '<p>998877</p>',
       text: '998877',
     });

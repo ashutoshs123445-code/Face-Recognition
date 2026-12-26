@@ -227,7 +227,7 @@ export const AttendanceView: React.FC = () => {
     if (viewMode === 'absent') {
       downloadPdfReport({
         filename: `absent-report-${dateFilter}.pdf`,
-        title: 'Face Recognition System 2.0 — Absentee Report',
+        title: 'PARAKH — Absentee Report',
         subtitle: `Date: ${dateFilter} · Total Absent: ${absentPeople.length}`,
         headers: ['Name', 'ID Number', 'Department', 'Organization', 'Status'],
         rows: absentPeople.map((p) => [p.name, p.idNumber, p.course || '—', p.college || '—', 'ABSENT']),
@@ -236,7 +236,7 @@ export const AttendanceView: React.FC = () => {
     }
     downloadPdfReport({
       filename: `attendance-${viewMode}-${viewMode === 'daily' ? dateFilter : monthFilter}.pdf`,
-      title: 'Face Recognition System 2.0 — Attendance Report',
+      title: 'PARAKH — Attendance Report',
       subtitle: `Period: ${viewMode === 'daily' ? dateFilter : monthFilter} · Total Records: ${filteredRecords.length}`,
       headers: ['Date', 'Name', 'ID', 'Session', 'Status', 'Check-In', 'Source'],
       rows: filteredRecords.map((r) => [

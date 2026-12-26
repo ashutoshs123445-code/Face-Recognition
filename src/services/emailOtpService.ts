@@ -10,7 +10,7 @@ export const OTP_SEND_WINDOW_MS = 15 * 60 * 1000; // 15 minutes
 export const OTP_MAX_SENDS_PER_EMAIL_WINDOW = 5;
 export const OTP_MAX_SENDS_PER_IP_WINDOW = 15;
 
-export const APP_DISPLAY_NAME = 'Face Recognition System 2.0';
+export const APP_DISPLAY_NAME = 'PARAKH';
 
 interface OtpRecord {
   email: string;

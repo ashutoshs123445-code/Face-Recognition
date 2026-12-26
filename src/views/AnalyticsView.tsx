@@ -122,7 +122,7 @@ export const AnalyticsView: React.FC = () => {
   const exportPdf = () => {
     downloadPdfReport({
       filename: `analytics-${startDate}-to-${endDate}.pdf`,
-      title: 'Face Recognition System 2.0 — Analytics Summary',
+      title: 'PARAKH — Analytics Summary',
       subtitle: `Range: ${startDate} to ${endDate} · Recognition Success Rate: ${recognitionStats.rate}%`,
       headers: ['Date', 'Present', 'Late', 'Total Attendance'],
       rows: dailyBuckets.map((b) => [b.dateKey, b.present, b.late, b.present + b.late]),

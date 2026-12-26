@@ -1,0 +1,33 @@
+services:
+  - type: web
+    name: parakh
+    runtime: node
+    plan: free
+    buildCommand: npm install && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: APP_URL
+        value: https://parakh.ashutoshsingh.online
+      - key: ALLOWED_ORIGINS
+        value: https://parakh.ashutoshsingh.online
+      - key: FIREBASE_PROJECT_ID
+        value: face-recognition-f6d6f
+      - key: EMAIL_FROM_NAME
+        value: PARAKH
+      - key: SMTP_HOST
+        value: smtp.gmail.com
+      - key: SMTP_PORT
+        value: "587"
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASS
+        sync: false
+      - key: EMAIL_FROM
+        sync: false
+      - key: OTP_HMAC_SECRET
+        generateValue: true
+      - key: BIOMETRIC_HMAC_SECRET
+        generateValue: true

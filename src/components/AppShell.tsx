@@ -51,16 +51,16 @@ const ROLE_WEIGHT: Record<UserRole, number> = {
 };
 
 const ROUTE_TITLES: Record<AppRoute, string> = {
-  dashboard: 'Executive Dashboard',
-  recognize: 'Live Biometric Scanner',
-  register: 'Face Enrollment',
-  attendance: 'Attendance Management',
-  users: 'User Directory',
-  profile: 'My Biometric Profile',
-  analytics: 'Analytics & Reporting',
-  settings: 'Platform Settings',
-  security: 'Security & RBAC Monitoring',
-  audit: 'System Audit Log',
+  dashboard: 'Overview',
+  recognize: 'Live Check-In',
+  register: 'Member Enrollment',
+  attendance: 'Attendance',
+  users: 'Members',
+  profile: 'My Profile',
+  analytics: 'Reports & Trends',
+  settings: 'Settings',
+  security: 'Security & Access',
+  audit: 'Activity Log',
 };
 
 export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -130,7 +130,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
               <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-blue-600 text-white">
                 <ScanFace className="h-4 w-4" />
               </div>
-              <span className="truncate text-sm font-bold tracking-tight">FRS 2.0</span>
+              <span className="truncate text-sm font-extrabold tracking-tight">PARAKH</span>
             </div>
           )}
           <button
@@ -197,7 +197,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
             <div className="mb-4 flex items-center justify-between border-b border-slate-200 pb-3 dark:border-slate-800">
               <div className="flex items-center gap-2">
                 <ScanFace className="h-5 w-5 text-blue-600 dark:text-cyan-400" />
-                <span className="text-sm font-bold">Face Recognition System 2.0</span>
+                <span className="text-sm font-extrabold tracking-tight">PARAKH</span>
               </div>
               <button
                 type="button"
@@ -255,7 +255,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
             </button>
             <div className="min-w-0">
               <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
-                <span>Platform</span>
+                <span>PARAKH</span>
                 <span aria-hidden="true">/</span>
                 <span className="truncate font-medium text-slate-800 dark:text-slate-200">
                   {ROUTE_TITLES[route]}
